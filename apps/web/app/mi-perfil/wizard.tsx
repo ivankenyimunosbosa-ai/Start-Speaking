@@ -4,6 +4,7 @@ import { useState } from 'react';
 import { levels, slots, specialties } from '@start/types';
 import { saveProfile } from './actions';
 import { enableWebPush } from './push';
+import { VoiceAssessment } from './voz/assessment';
 import type { ProfileSnapshot } from '@start/types';
 
 const titles = ['Tú y tu sector', 'Tu empresa', 'Tus gustos', 'Tu horario'];
@@ -63,12 +64,13 @@ export function Wizard({ initial }: { initial: ProfileSnapshot }) {
     <p>Bienvenido, {profile.name}. Tu primera práctica sugerida es explicar en inglés en qué trabajas y qué harás hoy.</p>
     <nav aria-label="Editar perfil">{titles.map((title, index) =>
       <button key={title} onClick={() => setStep(index + 1)}>{title}</button>)}</nav>
-    <p><Link href="/app">Ir a Inicio</Link></p>
+    <p><Link href="/mi-perfil/datos">Gestionar mis datos</Link> <Link href="/app">Ir a Inicio</Link></p>
   </main>;
 
   return <main><p>Paso {step} de 4</p><progress value={step} max={4} aria-label="Progreso del perfil" />
     <h1>{titles[step - 1]}</h1>
     {error && <p role="alert">{error}</p>}
+    {step === 1 && <VoiceAssessment />}
     <form key={step} action={submit}>
       {step === 1 && <>
         <label>Nombre<input name="name" defaultValue={profile.name} required maxLength={100} /></label>

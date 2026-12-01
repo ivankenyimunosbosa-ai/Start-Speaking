@@ -24,7 +24,7 @@ async function proxy(request: Request, context: Context) {
   const valid = request.method === 'GET'
     ? (parts.length === 0 || (parts.length === 1 && (id === 'topics' || uuidSchema.safeParse(id).success)))
     : (parts.length === 0 || (parts.length === 2 && uuidSchema.safeParse(id).success
-      && ['connect', 'turn', 'repeat', 'finish'].includes(action)));
+      && ['connect', 'negotiate', 'turn', 'repeat', 'finish'].includes(action)));
   if (!valid) return new Response(null, { status: 404 });
   if (request.method === 'POST' && request.headers.get('sec-fetch-site') === 'cross-site') {
     return new Response(null, { status: 403 });

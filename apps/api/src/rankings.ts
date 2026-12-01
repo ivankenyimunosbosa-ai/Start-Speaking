@@ -10,13 +10,19 @@ type Placement = { userId: string; position: number; alias: string; points: numb
 export class Rankings {
   constructor(@Inject(Database) private readonly db: Database) {}
 
-  private async compute(company: Company, period: 'WEEK' | 'MONTH', start: Date, end: Date, teamId?: string, save = false) {
+  private async compute(company: Company, period: 'WEEK' | 'MONTH', start: Date, end: Date, teamId?: string, save = false,
+    transaction?: Prisma.TransactionClient): Promise<Placement[]> {
+    if (save && !transaction) return this.db.$transaction(async (db) => {
+      await db.$queryRaw`SELECT 1 FROM pg_advisory_xact_lock(73114019)`;
+      return this.compute(company, period, start, end, teamId, true, db);
+    });
+    const db = transaction ?? this.db;
     const range = { gte: start, lt: end };
     const [members, totals] = await Promise.all([
-      this.db.membership.findMany({ where: {
+      db.membership.findMany({ where: {
         companyId: company.id, rankingOptIn: true, roles: { has: 'EMPLOYEE' }, user: { disabled: false }, ...(teamId ? { teamId } : {}),
       }, select: { userId: true, alias: true, user: { select: { name: true } } } }),
-      this.db.pointsLedger.groupBy({ by: ['userId'], where: {
+      db.pointsLedger.groupBy({ by: ['userId'], where: {
         companyId: company.id, occurredAt: range, ...(teamId ? { teamId } : {}),
       }, _sum: { points: true } }),
     ]);
@@ -30,7 +36,7 @@ export class Rankings {
       return { position: lastRank, ...row };
     });
     const scope = teamId ? 'TEAM:' + teamId : 'COMPANY';
-    if (save) await this.db.leaderboardSnapshot.upsert({ where: {
+    if (save) await db.leaderboardSnapshot.upsert({ where: {
       companyId_scope_period_startsAt: { companyId: company.id, scope, period, startsAt: start },
     }, create: { companyId: company.id, scope, period, startsAt: start, endsAt: end, placements },
       update: { placements },

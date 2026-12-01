@@ -5,6 +5,7 @@ import { alertTemplate, notificationKind, platformCompany, platformMembership, p
 import { z, type ZodType } from 'zod';
 import { config } from './config';
 import { requirePlatformAdmin } from './access';
+import { eraseAccount } from './accounts';
 import { Auth } from './auth';
 import { CompanyPanels } from './company-panel';
 import { assertSeat } from './company-seats';
@@ -71,9 +72,7 @@ export class PlatformAdministration {
   async remove(actor: Identity, id: string) {
     requirePlatformAdmin(actor);
     await this.db.$transaction(async (db) => {
-      const removed = await db.user.deleteMany({ where: { id, superAdmin: false } });
-      if (!removed.count) throw new NotFoundException();
-      await db.auditLog.deleteMany({ where: { OR: [{ actorId: id }, { targetId: id }] } });
+      await eraseAccount(db, id);
       await db.auditLog.create({ data: { actorId: actor.id, action: 'PLATFORM_USER_DELETED' } });
     });
   }

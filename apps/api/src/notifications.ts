@@ -57,10 +57,14 @@ export class Notifications {
 
   async cycle(now = new Date()) {
     const moved = await this.ranking.snapshots(now);
+    for (const [userId, places] of moved) {
+      await this.db.rankMovement.upsert({ where: { userId }, update: { places }, create: { userId, places } });
+    }
+    await this.db.rankMovement.deleteMany({ where: { updatedAt: { lt: new Date(now.getTime() - 3 * 86_400_000) } } });
     const policy = await this.db.notificationPolicy.findUnique({ where: { id: 'active' } });
     const schedules = await this.db.schedule.findMany({ where: {
       pushConsent: true, user: { disabled: false, devices: { some: {} } },
-    }, include: { user: { select: { devices: true } } } });
+    }, include: { user: { select: { devices: true, rankMovement: true } } } });
     for (const schedule of schedules) {
       const window = allowedSlot(now, schedule, windows());
       if (!window) continue;
@@ -77,7 +81,7 @@ export class Notifications {
       const configured = new Map(templates.map((item) => [item.kind, item]));
       const unopened = previous.find(({ state, openedAt }) => state === 'SENT' && !openedAt);
       const priorities: Kind[] = [];
-      if (moved.has(schedule.userId)) priorities.push('RANK');
+      if (schedule.user.rankMovement) priorities.push('RANK');
       if (due) priorities.push('REVIEW');
       if (slot === 'evening' && plan.streak >= 2) priorities.push('STREAK');
       if (weekday === 1) priorities.push('WEEKLY');
@@ -96,7 +100,7 @@ export class Notifications {
       if (kind === 'PLAN' || kind === 'STREAK') link += '&tema=' + encodeURIComponent(plan.topic);
       const template = configured.get(kind) ?? base;
       const interpolate = (value: string) => value.replace(/\{(minutes|streak|places)\}/g, (_token, key: string) =>
-        String(key === 'minutes' ? schedule.minutes : key === 'streak' ? plan.streak : moved.get(schedule.userId) ?? 0));
+        String(key === 'minutes' ? schedule.minutes : key === 'streak' ? plan.streak : schedule.user.rankMovement?.places ?? 0));
       const claim = await this.db.scheduledNotification.createMany({ skipDuplicates: true, data: [{
         userId: schedule.userId, kind, dayKey, slot, link,
       }] });
@@ -112,6 +116,9 @@ export class Notifications {
         return outcome;
       }));
       const sent = outcomes.includes('SENT');
+      if (sent && kind === 'RANK' && schedule.user.rankMovement) {
+        await this.db.rankMovement.deleteMany({ where: { userId: schedule.userId, updatedAt: schedule.user.rankMovement.updatedAt } });
+      }
       await this.db.scheduledNotification.update({ where: { id: notification.id },
         data: { state: sent ? 'SENT' : 'FAILED', sentAt: sent ? new Date() : null } });
     }

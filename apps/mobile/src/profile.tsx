@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react';
 import { Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
 import { levels, slots, specialties, type ProfileSnapshot } from '@start/types';
 import { tokens } from '@start/ui';
+import { MobileVoiceLevel } from './voice-level';
 
 const titles = ['Tú y tu sector', 'Tu empresa', 'Tus gustos', 'Tu horario'];
 const daysOfWeek = ['L', 'M', 'X', 'J', 'V', 'S', 'D'];
@@ -11,7 +12,7 @@ const api = process.env.EXPO_PUBLIC_API_URL;
 const csv = (value: string) => value.split(',').map((item) => item.trim()).filter(Boolean);
 const optional = (value: string) => value.trim() || undefined;
 
-export function MobileProfile({ accessToken, close, activatePush }: { accessToken: string; close: () => void; activatePush: () => Promise<string> }) {
+export function MobileProfile({ accessToken, close, activatePush, assess, exportData, erase }: { accessToken: string; close: () => void; activatePush: () => Promise<string>; assess: (form: FormData) => Promise<{ level: string }>; exportData: () => void; erase: () => void }) {
   const [snapshot, setSnapshot] = useState<ProfileSnapshot>();
   const [step, setStep] = useState(1);
   const [error, setError] = useState('');
@@ -49,9 +50,12 @@ export function MobileProfile({ accessToken, close, activatePush }: { accessToke
       <Text accessibilityRole="header" style={styles.heading}>Tu perfil</Text>
       <Text>Primera práctica sugerida. Explica en inglés en qué trabajas y qué harás hoy.</Text>
       {titles.map((title, index) => <Button key={title} label={title} onPress={() => setStep(index + 1)} />)}
+      <Button label="Exportar mis datos" onPress={exportData} />
+      <Button label="Borrar mi cuenta" onPress={erase} />
     </> : <>
       <Text>Paso {step} de 4</Text>
       <Text accessibilityRole="header" style={styles.heading}>{titles[step - 1]}</Text>
+      {step === 1 && <MobileVoiceLevel assess={assess} />}
       <Fields key={step} snapshot={snapshot} step={step} save={save} />
       {snapshot.onboardingStep <= 4 && <Button label="Saltar este paso" onPress={() => { void save(); }} />}
     </>)}

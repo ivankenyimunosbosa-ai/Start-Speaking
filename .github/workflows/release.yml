@@ -1,0 +1,81 @@
+name: Release
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+permissions:
+  contents: read
+  packages: write
+concurrency:
+  group: start-speaking-release
+  cancel-in-progress: false
+
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    outputs:
+      api: ${{ steps.images.outputs.api }}
+      web: ${{ steps.images.outputs.web }}
+    steps:
+      - uses: actions/checkout@v4
+      - name: Image references
+        id: images
+        env:
+          REPOSITORY: ${{ github.repository }}
+        run: |
+          base="ghcr.io/${REPOSITORY,,}"
+          printf 'api=%s-api:%s\nweb=%s-web:%s\n' "$base" "$GITHUB_SHA" "$base" "$GITHUB_SHA" >> "$GITHUB_OUTPUT"
+      - uses: docker/setup-buildx-action@v3
+      - uses: docker/login-action@v3
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+      - uses: docker/build-push-action@v6
+        with:
+          context: .
+          file: infra/Dockerfile
+          target: api
+          push: true
+          tags: ${{ steps.images.outputs.api }}
+          cache-from: type=gha
+          cache-to: type=gha,mode=max
+      - uses: docker/build-push-action@v6
+        with:
+          context: .
+          file: infra/Dockerfile
+          target: web
+          push: true
+          tags: ${{ steps.images.outputs.web }}
+          cache-from: type=gha
+          cache-to: type=gha,mode=max
+  deploy:
+    needs: publish
+    if: vars.DEPLOY_HOST != ''
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Deploy via verified SSH
+        env:
+          HOST: ${{ vars.DEPLOY_HOST }}
+          USERNAME: ${{ vars.DEPLOY_USER }}
+          DIRECTORY: ${{ vars.DEPLOY_PATH }}
+          SSH_KEY: ${{ secrets.DEPLOY_SSH_PRIVATE_KEY }}
+          KNOWN_HOSTS: ${{ secrets.DEPLOY_KNOWN_HOSTS }}
+          API_IMAGE: ${{ needs.publish.outputs.api }}
+          WEB_IMAGE: ${{ needs.publish.outputs.web }}
+        run: |
+          set -euo pipefail
+          [[ "$HOST" =~ ^[A-Za-z0-9.-]+$ && "$USERNAME" =~ ^[a-z_][a-z0-9_-]*$ && "$DIRECTORY" =~ ^/[A-Za-z0-9._/-]+$ ]]
+          test -n "$SSH_KEY" && test -n "$KNOWN_HOSTS"
+          umask 077
+          ssh_dir="$(mktemp -d)"
+          trap 'rm -rf -- "$ssh_dir"' EXIT
+          printf '%s\n' "$SSH_KEY" > "$ssh_dir/key"
+          printf '%s\n' "$KNOWN_HOSTS" > "$ssh_dir/known_hosts"
+          args=(-o BatchMode=yes -o StrictHostKeyChecking=yes -o UserKnownHostsFile="$ssh_dir/known_hosts" -i "$ssh_dir/key")
+          endpoint="$USERNAME@$HOST"
+          ssh "${args[@]}" "$endpoint" "mkdir -p '$DIRECTORY/infra'"
+          scp "${args[@]}" docker-compose.yml "$endpoint:$DIRECTORY/docker-compose.yml.next"
+          scp "${args[@]}" infra/Caddyfile infra/deploy.sh infra/backup.sh "$endpoint:$DIRECTORY/infra/"
+          ssh "${args[@]}" "$endpoint" "cd '$DIRECTORY' && mv docker-compose.yml.next docker-compose.yml && bash infra/deploy.sh '$API_IMAGE' '$WEB_IMAGE'"

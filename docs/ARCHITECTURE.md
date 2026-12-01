@@ -45,3 +45,9 @@ El asistente de cuatro pasos guarda cada paso en la cuenta y permite retomarlo e
 El navegador negocia WebRTC con una credencial efímera. El flujo alternativo procesa cada grabación en memoria, transcribe el audio, obtiene una respuesta del tutor y sintetiza su voz. Expo usa grabación por turnos y archivos temporales de caché durante la grabación y reproducción. La API solo acepta operaciones sobre sesiones del propietario y genera el contexto a partir del perfil, el escenario y las correcciones recientes. El sistema guarda el consentimiento por sesión, las transcripciones y el resumen privado. Una limpieza programada elimina los textos y correcciones al vencer la retención. Las métricas futuras del ranking deberán basarse en actividad de habla verificada por el servidor.
 
 La transcripción permite señalar correcciones de idioma y vocabulario. Una evaluación de pronunciación requiere información acústica y un proveedor apto para evaluarla. La API conserva el campo para ese resultado.
+
+## Operación y datos personales
+
+El ranking aplica pesos y topes a eventos verificables y guarda una instantánea por periodo y ámbito. Para voz Realtime, el servidor observa el intervalo de habla y un resultado de transcripción del mismo segmento. En grabaciones por turnos, se usan segmentos temporizados cuando el modelo los ofrece. Ningún audio de usuario se escribe en la base de datos. El portal de empresa consulta métricas de actividad asociadas a su empresa al registrar el evento.
+
+La exportación de cuenta selecciona los datos propios y excluye credenciales y tokens. El borrado elimina las filas relacionadas y las referencias personales en instantáneas de ranking. Las copias anteriores caducan según la retención del servidor. La PWA solo conserva una página pública para el estado sin conexión. El servidor aplica las migraciones y valida una copia antes de cada actualización automática.
