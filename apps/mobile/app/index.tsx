@@ -1,12 +1,13 @@
 import { useCallback, useEffect, useState } from 'react';
 import { Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
 import * as SecureStore from 'expo-secure-store';
-import { identitySchema } from '@start/types';
+import { identitySchema, type QuizStart } from '@start/types';
 import { messages, tokens } from '@start/ui';
 
 import { MobileProfile } from '../src/profile';
 import { MobileVoice } from '../src/voice';
 import { MobileNews } from '../src/news';
+import { MobileQuiz } from '../src/quiz';
 
 const t = messages['es-ES'];
 const api = process.env.EXPO_PUBLIC_API_URL;
@@ -31,6 +32,7 @@ export default function Employee() {
   const [profile, setProfile] = useState(false);
   const [voice, setVoice] = useState(false);
   const [news, setNews] = useState(false);
+  const [quiz, setQuiz] = useState<QuizStart>();
   const [voiceTopic, setVoiceTopic] = useState<string>();
   const name = user?.name ?? '';
   const [error, setError] = useState('');
@@ -76,10 +78,13 @@ export default function Employee() {
     if (response.status === 204) return undefined as T;
     return await response.json() as T;
   }, [user?.accessToken]);
-  if (news && user) return <MobileNews request={voiceRequest} close={() => setNews(false)} talk={(topic) => {
+  if (quiz && user) return <MobileQuiz request={voiceRequest} options={quiz} close={() => setQuiz(undefined)} />;
+  if (news && user) return <MobileNews request={voiceRequest} close={() => setNews(false)} quiz={(id) => {
+    setNews(false); setQuiz({ context: 'NEWS', referenceId: id });
+  }} talk={(topic) => {
     setVoiceTopic(topic); setNews(false); setVoice(true);
   }} />;
-  if (voice && user) return <MobileVoice request={voiceRequest} suggestedTopic={voiceTopic} close={() => {
+  if (voice && user) return <MobileVoice request={voiceRequest} suggestedTopic={voiceTopic} quiz={(id) => { setVoice(false); setVoiceTopic(undefined); setQuiz({ context: 'SESSION', referenceId: id }); }} close={() => {
     setVoice(false); setVoiceTopic(undefined);
   }} />;
   if (profile && user) return <MobileProfile accessToken={user.accessToken} close={() => setProfile(false)} />;
@@ -94,6 +99,7 @@ export default function Employee() {
     {!!name && <Pressable style={styles.button} accessibilityRole="button" onPress={() => setProfile(true)}><Text style={styles.buttonText}>Configurar mi perfil</Text></Pressable>}
     {!!name && <Pressable style={styles.button} accessibilityRole="button" onPress={() => setVoice(true)}><Text style={styles.buttonText}>Hablar</Text></Pressable>}
     {!!name && <Pressable style={styles.button} accessibilityRole="button" onPress={() => setNews(true)}><Text style={styles.buttonText}>Noticias</Text></Pressable>}
+    {!!name && <Pressable style={styles.button} accessibilityRole="button" onPress={() => setQuiz({ context: 'DAILY' })}><Text style={styles.buttonText}>Test</Text></Pressable>}
     {!!error && <Text accessibilityRole="alert" style={styles.error}>{error}</Text>}
     <Pressable style={styles.button} accessibilityRole="button" onPress={submit} disabled={busy}>
       <Text style={styles.buttonText}>{name ? t.logout : t.login}</Text>

@@ -5,7 +5,7 @@ import { privateFeedback, type ConversationTurn, type PrivateFeedback, type Sess
 
 type ActiveSession = { id: string; topic: string; minutes: number };
 type Saved = { id: string; topic: string };
-type Result = { topic: string; turns: ConversationTurn[]; feedback: PrivateFeedback | null };
+type Result = { id: string; topic: string; turns: ConversationTurn[]; feedback: PrivateFeedback | null };
 type AudioReply = { contentType: string; audio: string };
 type EventDetail = { type?: string; transcript?: string; delta?: string };
 type Ongoing = { mic?: MediaStream; peer?: RTCPeerConnection; events?: RTCDataChannel; recorder?: MediaRecorder };
@@ -299,6 +299,7 @@ export function VoicePractice({ topic, origin }: { topic?: string; origin: Sessi
       </>}
       {!!summary.turns.length && <details><summary>Transcripción</summary>{summary.turns.map((item, index) =>
         <p key={index}>{item.role === 'user' ? 'Tú' : 'Tutor'} · {item.text}</p>)}</details>}
+      {!!feedback.data?.terms.length && <p><Link href={'/test?sesion=' + summary.id}>Practicar los términos de la sesión</Link></p>}
       <button onClick={() => setSummary(undefined)}>Volver a Hablar</button>
     </section>}
     {!session && !summary && !!history.length && <section><h2>Historial</h2><ul>{history.map((item) =>

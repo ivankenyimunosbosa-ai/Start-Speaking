@@ -154,7 +154,7 @@ export class Conversations {
           const term = await db.term.upsert({ where: { ownerId_word: { ownerId: userId, word } }, update: {},
             create: { ownerId: userId, word, translation: vocabulary.translation } });
           await db.userTerm.upsert({ where: { userId_termId: { userId, termId: term.id } }, update: {},
-            create: { userId, termId: term.id } });
+            create: { userId, termId: term.id, area: session.mode === 'EVERYDAY' ? 'EVERYDAY' : 'TECHNICAL' } });
         }
       });
       return this.detail(userId, id);
