@@ -1,6 +1,7 @@
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
 import * as SecureStore from 'expo-secure-store';
+import * as Notifications from 'expo-notifications';
 import { identitySchema, type QuizStart } from '@start/types';
 import { messages, tokens } from '@start/ui';
 
@@ -8,6 +9,8 @@ import { MobileProfile } from '../src/profile';
 import { MobileVoice } from '../src/voice';
 import { MobileNews } from '../src/news';
 import { MobileQuiz } from '../src/quiz';
+import { MobileRanking } from '../src/ranking';
+import { registerExpoDevice } from '../src/push';
 
 const t = messages['es-ES'];
 const api = process.env.EXPO_PUBLIC_API_URL;
@@ -32,6 +35,10 @@ export default function Employee() {
   const [profile, setProfile] = useState(false);
   const [voice, setVoice] = useState(false);
   const [news, setNews] = useState(false);
+  const [rank, setRank] = useState(false);
+  const [articleId, setArticleId] = useState<string>();
+  const [today, setToday] = useState<{ minutes: number; streak: number; topic: string }>();
+  const opened = useRef<string | null>(null);
   const [quiz, setQuiz] = useState<QuizStart>();
   const [voiceTopic, setVoiceTopic] = useState<string>();
   const name = user?.name ?? '';
@@ -78,8 +85,28 @@ export default function Employee() {
     if (response.status === 204) return undefined as T;
     return await response.json() as T;
   }, [user?.accessToken]);
+  useEffect(() => {
+    if (!user?.accessToken) return;
+    void voiceRequest<{ minutes: number; streak: number; topic: string }>('/ranking/plan').then(setToday).catch(() => {});
+    const onResponse = (response: Notifications.NotificationResponse) => {
+      const id = response.notification.request.content.data.id;
+      if (typeof id !== 'string' || opened.current === id) return;
+      opened.current = id;
+      void voiceRequest<{ link: string }>('/notifications/' + encodeURIComponent(id) + '/open', 'POST', {}).then(({ link }) => {
+        const path = new URL(link, 'https://local.invalid');
+        setVoice(path.pathname === '/hablar'); setVoiceTopic(path.searchParams.get('tema') ?? undefined);
+        setNews(path.pathname.startsWith('/noticias')); setArticleId(path.pathname.split('/')[2]);
+        setQuiz(path.pathname === '/test' ? { context: 'DAILY' } : undefined);
+        setRank(path.pathname === '/ranking'); setProfile(false);
+      }).catch(() => { opened.current = null; });
+    };
+    void Notifications.getLastNotificationResponseAsync().then((response) => { if (response) onResponse(response); });
+    const subscription = Notifications.addNotificationResponseReceivedListener(onResponse);
+    return () => subscription.remove();
+  }, [user?.accessToken, voiceRequest]);
+  if (rank && user) return <MobileRanking request={voiceRequest} close={() => setRank(false)} />;
   if (quiz && user) return <MobileQuiz request={voiceRequest} options={quiz} close={() => setQuiz(undefined)} />;
-  if (news && user) return <MobileNews request={voiceRequest} close={() => setNews(false)} quiz={(id) => {
+  if (news && user) return <MobileNews request={voiceRequest} initialArticle={articleId} close={() => { setNews(false); setArticleId(undefined); }} quiz={(id) => {
     setNews(false); setQuiz({ context: 'NEWS', referenceId: id });
   }} talk={(topic) => {
     setVoiceTopic(topic); setNews(false); setVoice(true);
@@ -87,7 +114,9 @@ export default function Employee() {
   if (voice && user) return <MobileVoice request={voiceRequest} suggestedTopic={voiceTopic} quiz={(id) => { setVoice(false); setVoiceTopic(undefined); setQuiz({ context: 'SESSION', referenceId: id }); }} close={() => {
     setVoice(false); setVoiceTopic(undefined);
   }} />;
-  if (profile && user) return <MobileProfile accessToken={user.accessToken} close={() => setProfile(false)} />;
+  if (profile && user) return <MobileProfile accessToken={user.accessToken} close={() => setProfile(false)} activatePush={() => registerExpoDevice(
+    (endpoint) => voiceRequest<void>('/notifications/devices', 'POST', { provider: 'EXPO', endpoint }),
+  )} />;
   return <View style={styles.page}>
     <Text accessibilityRole="header" style={styles.heading}>{name ? t.welcome + ', ' + name : t.employee}</Text>
     {!name && <>
@@ -96,6 +125,8 @@ export default function Employee() {
       <Text>{t.password}</Text>
       <TextInput style={styles.input} accessibilityLabel={t.password} secureTextEntry value={password} onChangeText={setPassword} />
     </>}
+    {!!name && today && <Text>Plan del día · {today.minutes} min · Racha de {today.streak} días</Text>}
+    {!!name && <Pressable style={styles.button} accessibilityRole="button" onPress={() => setRank(true)}><Text style={styles.buttonText}>Ranking</Text></Pressable>}
     {!!name && <Pressable style={styles.button} accessibilityRole="button" onPress={() => setProfile(true)}><Text style={styles.buttonText}>Configurar mi perfil</Text></Pressable>}
     {!!name && <Pressable style={styles.button} accessibilityRole="button" onPress={() => setVoice(true)}><Text style={styles.buttonText}>Hablar</Text></Pressable>}
     {!!name && <Pressable style={styles.button} accessibilityRole="button" onPress={() => setNews(true)}><Text style={styles.buttonText}>Noticias</Text></Pressable>}

@@ -27,3 +27,9 @@ Configura las variables OPENAI de `.env.example` en la API con los modelos y una
 ## Noticias de ingeniería
 
 El seed incluye tres noticias ficticias, con sus fuentes desactivadas y marcadas como ejemplos. Define NEWS_ALLOWED_HOSTS con los nombres de dominio HTTPS de tus fuentes autorizadas. En Administración, añade una fuente RSS o JSON y prueba la ingesta. El formato JSON acepta una lista o un campo items con elementos que incluyen title, link, description y publishedAt.
+
+## Ranking y avisos
+
+El seed aplica pesos y topes de ejemplo. El ranking semanal y mensual usa la zona horaria de la empresa y las preferencias de alias. Los minutos de voz puntúan cuando el proveedor devuelve segmentos de habla verificables. Para el modo por turnos, activa OPENAI_STT_TIMESTAMPS solo si el modelo de transcripción admite verbose_json. Las transcripciones enviadas por el cliente Realtime sirven para el feedback y no se usan como prueba de duración.
+
+Para probar el trabajo en segundo plano desde local, con Redis en marcha configura REDIS_URL y ejecuta pnpm --filter @start/api worker después de compilar. Los avisos web requieren VAPID. Configura EXPO_PUSH_ENABLED y el identificador público de EAS en el cliente móvil para permitir el registro de avisos nativos.

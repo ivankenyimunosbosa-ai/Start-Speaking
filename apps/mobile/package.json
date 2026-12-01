@@ -22,7 +22,8 @@
     "react-native-safe-area-context": "~5.6.0",
     "react-native-screens": "~4.16.0",
     "expo-audio": "~1.1.1",
-    "expo-file-system": "~19.0.24"
+    "expo-file-system": "~19.0.24",
+    "expo-notifications": "~0.32.17"
   },
   "devDependencies": {
     "@types/react": "~19.1.0",

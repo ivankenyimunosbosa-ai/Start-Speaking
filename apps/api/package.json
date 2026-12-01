@@ -9,7 +9,8 @@
     "lint": "eslint src prisma",
     "test": "prisma generate && vitest run",
     "db:migrate": "prisma migrate deploy",
-    "db:seed": "prisma generate && tsx prisma/seed.ts"
+    "db:seed": "prisma generate && tsx prisma/seed.ts",
+    "worker": "node dist/src/worker.js"
   },
   "dependencies": {
     "@start/types": "workspace:*",
@@ -28,7 +29,9 @@
     "reflect-metadata": "^0.2.2",
     "rxjs": "^7.8.2",
     "zod": "^4.1.0",
-    "xml2js": "0.6.0"
+    "xml2js": "0.6.0",
+    "bullmq": "^5.57.0",
+    "web-push": "^3.6.7"
   },
   "devDependencies": {
     "@types/node": "^24.0.0",

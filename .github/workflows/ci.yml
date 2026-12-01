@@ -9,6 +9,10 @@ jobs:
   verify:
     runs-on: ubuntu-latest
     services:
+      redis:
+        image: redis:7-alpine
+        ports:
+          - 6379:6379
       postgres:
         image: postgres:17-alpine
         env:
@@ -39,5 +43,14 @@ jobs:
       - run: pnpm test
       - run: pnpm build
       - run: pnpm db:migrate && pnpm db:seed
+      - name: Check worker startup
+        env:
+          REDIS_URL: redis://localhost:6379
+        run: |
+          status=0
+          timeout 12s node apps/api/dist/src/worker.js > /tmp/start-speaking-worker.log 2>&1 || status=$?
+          cat /tmp/start-speaking-worker.log
+          test "$status" -eq 124
+          rg -q "Worker schedules registered" /tmp/start-speaking-worker.log
       - run: pnpm --filter @start/web exec playwright install --with-deps chromium
       - run: pnpm --filter @start/web test:e2e

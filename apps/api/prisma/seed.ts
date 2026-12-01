@@ -2,6 +2,8 @@ import 'dotenv/config';
 import { PrismaClient } from '@prisma/client';
 import { hash } from 'argon2';
 import { seedNews } from './news-seed';
+import { recordActivity } from '../src/points';
+import { exampleRules } from '../src/points-rules';
 
 const db = new PrismaClient();
 async function seed() {
@@ -11,6 +13,7 @@ async function seed() {
     throw new Error('Set DEMO_PASSWORD and DEMO_TOTP_SECRET in a development environment.');
   }
   await seedNews(db);
+  await db.scoringConfig.upsert({ where: { id: 'active' }, update: {}, create: { id: 'active', rules: exampleRules, example: true } });
   const companyId = '93e601bf-424f-4f66-87e7-e681a3185847';
   const company = await db.company.upsert({ where: { id: companyId }, update: {}, create: {
     id: companyId, name: 'Empresa de demostración', domains: [],
@@ -36,10 +39,9 @@ async function seed() {
         roles: employee ? ['EMPLOYEE'] : ['COMPANY_ADMIN'], alias: employee ? name : null, rankingOptIn: employee },
     });
     if (employee) {
-      const id = `9c1119ec-edfd-4d08-96a1-${index.toString().padStart(12, '0')}`;
-      await db.activityEvent.upsert({ where: { id }, update: {}, create: {
-        id, userId: user.id, companyId, kind: 'PRACTICE_MINUTES', quantity: index + 4,
-      } });
+      await db.$transaction((transaction) => recordActivity(transaction, {
+        userId: user.id, kind: 'PRACTICE_MINUTE', quantity: index + 4, sourceKey: 'example-practice-' + index,
+      }));
     }
   }
 }

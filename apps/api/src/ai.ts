@@ -5,7 +5,7 @@ import { config } from './config';
 
 export interface AiProvider {
   realtime(instructions: string, userId: string): Promise<{ secret: string; expiresAt: number }>;
-  transcribe(file: { buffer: Buffer; mimetype: string; originalname: string }): Promise<string>;
+  transcribe(file: { buffer: Buffer; mimetype: string; originalname: string }): Promise<{ text: string; seconds: number }>;
   reply(instructions: string, turns: ConversationTurn[]): Promise<string>;
   speak(text: string, slow?: boolean): Promise<{ audio: string; contentType: string }>;
   feedback(turns: ConversationTurn[]): Promise<PrivateFeedback>;
@@ -55,8 +55,14 @@ export class OpenAiProvider implements AiProvider {
     const body = new FormData();
     body.set('model', this.required(config.OPENAI_STT_MODEL));
     body.set('file', new Blob([new Uint8Array(file.buffer)], { type: file.mimetype }), file.originalname);
+    if (config.OPENAI_STT_TIMESTAMPS) body.set('response_format', 'verbose_json');
     const result = await this.send('/audio/transcriptions', body);
-    return z.object({ text: z.string() }).parse(await result.json()).text.trim().slice(0, 1500);
+    const parsed = z.object({ text: z.string(), segments: z.array(z.object({
+      start: z.number(), end: z.number(), no_speech_prob: z.number().optional(), avg_logprob: z.number().optional(),
+    })).optional() }).parse(await result.json());
+    const speech = parsed.segments?.filter((part) => (part.no_speech_prob ?? 1) < 0.5 && (part.avg_logprob ?? -9) > -1)
+      .reduce((sum, part) => sum + Math.max(0, part.end - part.start), 0) ?? 0;
+    return { text: parsed.text.trim().slice(0, 1500), seconds: Math.max(0, Math.min(20, Math.floor(speech))) };
   }
 
   private async complete(instructions: string, turns: ConversationTurn[], json = false) {

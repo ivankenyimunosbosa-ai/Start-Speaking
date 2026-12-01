@@ -13,6 +13,7 @@ import { Auth } from './auth';
 import { config } from './config';
 import { conversationPrompt, promptVersion } from './conversation-prompt';
 import { Database } from './database';
+import { recordActivity } from './points';
 
 type AudioFile = { buffer: Buffer; mimetype: string; originalname: string };
 const sampleTopics = { ENGINEER: 'Give an update in a project meeting', EVERYDAY: 'Talk about plans for the weekend' };
@@ -91,7 +92,7 @@ export class Conversations {
     if (!file || !/^audio\/(ogg|webm|mp4|mpeg|wav|x-wav|m4a|x-m4a)(;|$)/i.test(file.mimetype)) {
       throw new BadRequestException();
     }
-    const text = await this.provider.transcribe(file);
+    const { text, seconds } = await this.provider.transcribe(file);
     if (!text) throw new BadRequestException('No speech was transcribed');
     const language = detectLanguage(text, preferred);
     const turn = { role: 'user' as const, text, language };
@@ -104,7 +105,7 @@ export class Conversations {
     const assistant = { role: 'assistant' as const, text: reply, language };
     await this.db.$transaction(async (db) => {
       const accepted = await db.conversationSession.updateMany({ where: { id, userId, status: 'ACTIVE' },
-        data: { spanishSwitches: { increment: language === 'es' && previous.at(-1)?.language !== 'es' ? 1 : 0 } } });
+        data: { verifiedSpeechSeconds: { increment: seconds }, spanishSwitches: { increment: language === 'es' && previous.at(-1)?.language !== 'es' ? 1 : 0 } } });
       if (!accepted.count) throw new ConflictException();
       const now = new Date();
       await db.conversationTurn.createMany({ data: [
@@ -144,6 +145,12 @@ export class Conversations {
         const updated = await db.conversationSession.updateMany({ where: { id, userId, status: 'FINISHING', endedAt: now },
           data: { status: 'COMPLETED', effectiveSeconds: elapsedSeconds, spanishSwitches: { increment: switches } } });
         if (!updated.count) throw new ConflictException();
+        const completed = await db.conversationSession.findUniqueOrThrow({ where: { id }, select: { verifiedSpeechSeconds: true } });
+        const minutes = Math.floor(Math.min(completed.verifiedSpeechSeconds, elapsedSeconds) / 60);
+        if (minutes > 0) {
+          await recordActivity(db, { userId, kind: 'PRACTICE_MINUTE', quantity: minutes, sourceKey: 'voice-minutes:' + id });
+          await recordActivity(db, { userId, kind: 'CONVERSATION_COMPLETE', quantity: 1, sourceKey: 'voice-complete:' + id });
+        }
         if (incoming.length) await db.conversationTurn.createMany({
           data: incoming.map((turn, index) => ({ sessionId: id, ...turn, createdAt: new Date(now.getTime() + index) })),
         });

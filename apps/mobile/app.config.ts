@@ -4,6 +4,6 @@ const config: ExpoConfig = {
   slug: 'start-speaking',
   scheme: 'start-speaking',
   platforms: ['ios', 'android'],
-  plugins: ['expo-router', 'expo-secure-store', ['expo-audio', { microphonePermission: 'Permite el micrófono para practicar inglés por voz.' }]],
+  plugins: ['expo-router', 'expo-secure-store', 'expo-notifications', ['expo-audio', { microphonePermission: 'Permite el micrófono para practicar inglés por voz.' }]],
 };
 export default config;

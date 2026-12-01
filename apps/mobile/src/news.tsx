@@ -7,7 +7,7 @@ import { tokens } from '@start/ui';
 
 type Request = <T>(path: string, method?: 'GET' | 'POST', data?: unknown) => Promise<T>;
 
-export function MobileNews({ request, close, talk, quiz }: { request: Request; close: () => void; talk: (topic: string) => void; quiz: (id: string) => void }) {
+export function MobileNews({ request, close, talk, quiz, initialArticle }: { request: Request; close: () => void; talk: (topic: string) => void; quiz: (id: string) => void; initialArticle?: string }) {
   const [articles, setArticles] = useState<NewsArticleView[]>([]);
   const [article, setArticle] = useState<NewsArticleView>();
   const [onlySaved, setOnlySaved] = useState(false);
@@ -22,6 +22,10 @@ export function MobileNews({ request, close, talk, quiz }: { request: Request; c
     void request<NewsArticleView[]>('/news' + (onlySaved ? '?saved=1' : '')).then(setArticles)
       .catch(() => setError('No se pudieron cargar las noticias.'));
   }, [onlySaved, request]);
+  useEffect(() => {
+    if (initialArticle) void request<NewsArticleView>('/news/' + initialArticle).then(setArticle)
+      .catch(() => setError('No se pudo abrir la noticia.'));
+  }, [initialArticle, request]);
   useEffect(() => () => { if (audioFile.current?.exists) audioFile.current.delete(); }, []);
 
   async function load(id: string, level?: NewsLevel) {

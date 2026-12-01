@@ -16,9 +16,12 @@ model Company {
   id          String         @id @default(uuid()) @db.Uuid
   name        String
   domains     String[]
+  timezone    String @default("Europe/Madrid")
   active      Boolean        @default(true)
   createdAt   DateTime       @default(now())
   teams       Team[]
+  points      PointsLedger[]
+  snapshots   LeaderboardSnapshot[]
   memberships Membership[]
   invites     Invite[]
 }
@@ -31,6 +34,7 @@ model Team {
   memberships Membership[]
   invites     Invite[]
   newsShares  NewsShare[]
+  points      PointsLedger[]
 
   @@unique([id, companyId])
   @@unique([companyId, name])
@@ -61,6 +65,9 @@ model User {
   privateVocabulary Term[]
   newsInteractions NewsInteraction[]
   quizzes Quiz[]
+  points PointsLedger[]
+  devices DeviceToken[]
+  notifications ScheduledNotification[]
   createdAt     DateTime        @default(now())
 }
 
@@ -142,9 +149,12 @@ model ActivityEvent {
   companyId  String?  @db.Uuid
   kind       String
   quantity   Int
+  sourceKey  String?
+  points     PointsLedger[]
   occurredAt DateTime @default(now())
   user       User     @relation(fields: [userId], references: [id], onDelete: Cascade)
 
+  @@unique([userId, sourceKey])
   @@index([companyId, occurredAt])
 }
 
@@ -214,6 +224,7 @@ model ConversationSession {
   consentedAt      DateTime
   endedAt          DateTime?
   effectiveSeconds Int @default(0)
+  verifiedSpeechSeconds Int @default(0)
   spanishSwitches  Int @default(0)
   user             User @relation(fields: [userId], references: [id], onDelete: Cascade)
   scenario         Scenario? @relation(fields: [scenarioId], references: [id], onDelete: SetNull)
@@ -381,4 +392,80 @@ model QuizAnswer {
   question    QuizQuestion @relation(fields: [questionId], references: [id], onDelete: Cascade)
 
   @@id([attemptId, questionId])
+}
+
+model ScoringConfig {
+  id        String   @id
+  rules     Json
+  example   Boolean  @default(true)
+  updatedAt DateTime @updatedAt
+}
+
+model PointsLedger {
+  eventId    String        @db.Uuid
+  companyId  String        @db.Uuid
+  teamId     String?       @db.Uuid
+  userId     String        @db.Uuid
+  kind       String
+  points     Int
+  dayKey     String
+  occurredAt DateTime
+  event      ActivityEvent @relation(fields: [eventId], references: [id], onDelete: Cascade)
+  company    Company       @relation(fields: [companyId], references: [id], onDelete: Cascade)
+  team       Team?         @relation(fields: [teamId], references: [id], onDelete: SetNull)
+  user       User          @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@id([eventId, companyId])
+  @@index([companyId, occurredAt])
+  @@index([userId, companyId, dayKey, kind])
+}
+
+model LeaderboardSnapshot {
+  companyId  String   @db.Uuid
+  scope      String
+  period     String
+  startsAt   DateTime
+  endsAt     DateTime
+  placements Json
+  updatedAt  DateTime @updatedAt
+  company    Company  @relation(fields: [companyId], references: [id], onDelete: Cascade)
+
+  @@id([companyId, scope, period, startsAt])
+}
+
+model NotificationTemplate {
+  kind    String  @id
+  title   String
+  body    String
+  enabled Boolean @default(true)
+  example Boolean @default(true)
+}
+
+model ScheduledNotification {
+  id          String    @id @default(uuid()) @db.Uuid
+  userId      String    @db.Uuid
+  kind        String
+  dayKey      String
+  slot        String
+  link        String
+  state       String    @default("QUEUED")
+  createdAt   DateTime  @default(now())
+  sentAt      DateTime?
+  openedAt    DateTime?
+  convertedAt DateTime?
+  user        User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([userId, dayKey, slot])
+  @@index([userId, dayKey, state])
+}
+
+model DeviceToken {
+  endpoint  String   @id
+  userId    String   @db.Uuid
+  provider  String
+  keys      Json?
+  updatedAt DateTime @updatedAt
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId])
 }
