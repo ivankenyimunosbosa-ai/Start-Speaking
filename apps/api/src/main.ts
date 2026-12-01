@@ -14,9 +14,12 @@ import pino from 'pino';
 import type { ZodType } from 'zod';
 import { requireCompany, requirePlatformAdmin } from './access';
 import { Auth } from './auth';
+import { OpenAiProvider } from './ai';
+import { ConversationRoutes, Conversations } from './conversations';
 import { config } from './config';
 import { Database } from './database';
 import { Onboarding } from './onboarding';
+import { TranscriptRetention } from './transcript-retention';
 
 const logger = pino();
 function parse<T>(schema: ZodType<T>, input: unknown): T {
@@ -122,8 +125,8 @@ class Routes {
 
 @Module({
   imports: [ThrottlerModule.forRoot([{ ttl: 60_000, limit: 30 }])],
-  controllers: [Routes],
-  providers: [Auth, Database, Onboarding, { provide: APP_GUARD, useClass: ThrottlerGuard }],
+  controllers: [Routes, ConversationRoutes],
+  providers: [Auth, Database, Onboarding, Conversations, OpenAiProvider, TranscriptRetention, { provide: APP_GUARD, useClass: ThrottlerGuard }],
 })
 class AppModule {}
 

@@ -55,6 +55,9 @@ model User {
   profile       EmployeeProfile?
   schedule      Schedule?
   activity      ActivityEvent[]
+  conversations ConversationSession[]
+  terms UserTerm[]
+  privateVocabulary Term[]
   createdAt     DateTime        @default(now())
 }
 
@@ -170,4 +173,91 @@ model CompanyRequest {
 
   @@index([status, createdAt])
   @@index([userId])
+}
+
+enum VoiceMode {
+  ENGINEER
+  EVERYDAY
+}
+
+enum ConversationStatus {
+  ACTIVE
+  FINISHING
+  COMPLETED
+}
+
+model Scenario {
+  id            String @id @default(uuid()) @db.Uuid
+  specialty     String?
+  title         String
+  context       String
+  assistantRole String
+  objectives    String[]
+  terms         String[]
+  active        Boolean @default(true)
+  sessions      ConversationSession[]
+}
+
+model ConversationSession {
+  id               String @id @default(uuid()) @db.Uuid
+  userId           String @db.Uuid
+  scenarioId       String? @db.Uuid
+  mode             VoiceMode
+  status           ConversationStatus @default(ACTIVE)
+  topic            String
+  origin           String
+  minutes          Int
+  startedAt        DateTime @default(now())
+  consentedAt      DateTime
+  endedAt          DateTime?
+  effectiveSeconds Int @default(0)
+  spanishSwitches  Int @default(0)
+  user             User @relation(fields: [userId], references: [id], onDelete: Cascade)
+  scenario         Scenario? @relation(fields: [scenarioId], references: [id], onDelete: SetNull)
+  turns            ConversationTurn[]
+  feedback         SessionFeedback?
+
+  @@index([userId, startedAt])
+}
+
+model ConversationTurn {
+  id           String @id @default(uuid()) @db.Uuid
+  sessionId    String @db.Uuid
+  role         String
+  text         String
+  language     String
+  createdAt    DateTime @default(now())
+  session      ConversationSession @relation(fields: [sessionId], references: [id], onDelete: Cascade)
+
+  @@index([sessionId, createdAt])
+}
+
+model SessionFeedback {
+  sessionId String @id @db.Uuid
+  details   Json
+  createdAt DateTime @default(now())
+  session   ConversationSession @relation(fields: [sessionId], references: [id], onDelete: Cascade)
+}
+
+model Term {
+  id           String @id @default(uuid()) @db.Uuid
+  ownerId      String @db.Uuid
+  word         String
+  translation  String
+  owner        User @relation(fields: [ownerId], references: [id], onDelete: Cascade)
+  users        UserTerm[]
+
+  @@unique([ownerId, word])
+}
+
+model UserTerm {
+  userId     String @db.Uuid
+  termId     String @db.Uuid
+  status     String @default("NEW")
+  nextReview DateTime @default(now())
+  user       User @relation(fields: [userId], references: [id], onDelete: Cascade)
+  term       Term @relation(fields: [termId], references: [id], onDelete: Cascade)
+
+  @@id([userId, termId])
+  @@index([userId, nextReview])
 }

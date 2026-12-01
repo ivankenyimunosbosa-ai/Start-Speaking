@@ -16,7 +16,7 @@ export async function PortalView({ portal, error }: { portal: Portal; error?: st
     {error && <p role="alert">{error === 'service' ? t.unavailable : t.invalid}</p>}
     {user ? <>
       <p>{permitted ? t.welcome + ', ' + user.name : portalText.denied}</p>
-      {portal === 'app' && <p><Link href="/mi-perfil">Configurar mi perfil</Link></p>}
+      {portal === 'app' && <p><Link href="/mi-perfil">Configurar mi perfil</Link> <Link href="/hablar">Hablar</Link></p>}
       {permitted && portal === 'empresa' && <p><Link href="/empresa/invitaciones">Crear invitación</Link></p>}
       {permitted && portal === 'admin' && <p><Link href="/admin/solicitudes">Solicitudes de empresa</Link></p>}
       <form action={logout.bind(null, portal)}><button>{t.logout}</button></form>

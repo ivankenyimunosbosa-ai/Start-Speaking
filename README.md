@@ -19,3 +19,7 @@ Para móvil, define `EXPO_PUBLIC_API_URL` en `apps/mobile/.env` con la direcció
 Ejecuta `pnpm lint`, `pnpm typecheck`, `pnpm test` y `pnpm build`. Para Playwright, instala Chromium con `pnpm --filter @start/web exec playwright install chromium` y ejecuta `pnpm --filter @start/web test:e2e`.
 
 Consulta [la arquitectura](docs/ARCHITECTURE.md) y [el despliegue](docs/DEPLOY.md).
+
+## Práctica por voz
+
+Configura las variables OPENAI de `.env.example` en la API con los modelos y una voz disponibles para tu cuenta. En «Hablar», el navegador intenta Realtime y pasa a grabación por turnos si falla. La app móvil usa grabaciones por turnos. El micrófono web requiere HTTPS o localhost.
