@@ -14,6 +14,7 @@ import { Database } from './database';
 import { News } from './news';
 import { nextReview } from './review';
 import { recordActivity } from './points';
+import { recordCompanyMetric } from './company-metrics';
 
 type Vocabulary = { termId: string; word: string; translation: string; area: string };
 type Draft = { kind: QuizKind; prompt: string; options: string[]; correct: number; explanation: string };
@@ -173,6 +174,7 @@ export class Quizzes {
       if (correct) await recordActivity(db, { userId, kind: 'QUIZ_CORRECT', quantity: 1, sourceKey: 'quiz:' + quiz.id + ':' + question.id });
       const answered = await db.quizAnswer.count({ where: { attemptId: quiz.attempt.id } });
       if (answered === quiz._count.questions) {
+        await recordCompanyMetric(db, { userId, kind: 'QUIZ_COMPLETE', quantity: 1, sourceKey: 'quiz-complete:' + id });
         await db.quizAttempt.update({ where: { id: quiz.attempt.id }, data: { completedAt: now } });
       }
     });

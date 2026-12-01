@@ -14,6 +14,7 @@ import { config } from './config';
 import { conversationPrompt, promptVersion } from './conversation-prompt';
 import { Database } from './database';
 import { recordActivity } from './points';
+import { recordCompanyMetric } from './company-metrics';
 
 type AudioFile = { buffer: Buffer; mimetype: string; originalname: string };
 const sampleTopics = { ENGINEER: 'Give an update in a project meeting', EVERYDAY: 'Talk about plans for the weekend' };
@@ -145,6 +146,10 @@ export class Conversations {
         const updated = await db.conversationSession.updateMany({ where: { id, userId, status: 'FINISHING', endedAt: now },
           data: { status: 'COMPLETED', effectiveSeconds: elapsedSeconds, spanishSwitches: { increment: switches } } });
         if (!updated.count) throw new ConflictException();
+        if (turns.some(({ role }) => role === 'user')) {
+          await recordCompanyMetric(db, { userId, kind: 'SESSION_TOTAL', quantity: 1, sourceKey: 'session-total:' + id });
+          await recordCompanyMetric(db, { userId, kind: 'SESSION_SECONDS', quantity: elapsedSeconds, sourceKey: 'session-seconds:' + id });
+        }
         const completed = await db.conversationSession.findUniqueOrThrow({ where: { id }, select: { verifiedSpeechSeconds: true } });
         const minutes = Math.floor(Math.min(completed.verifiedSpeechSeconds, elapsedSeconds) / 60);
         if (minutes > 0) {

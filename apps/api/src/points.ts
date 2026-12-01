@@ -1,6 +1,7 @@
 import type { Prisma } from '@prisma/client';
 import { scoringRules, type PointKind } from '@start/types';
 import { localDate } from './calendar';
+import { mapActivityToCompanies } from './company-metrics';
 import { exampleRules, pointsFor } from './points-rules';
 
 export async function recordActivity(db: Prisma.TransactionClient, input: {
@@ -24,6 +25,7 @@ export async function recordActivity(db: Prisma.TransactionClient, input: {
     }] });
     if (!inserted.count) return;
     const event = await db.activityEvent.findUniqueOrThrow({ where: { userId_sourceKey: { userId: user.id, sourceKey } } });
+    await mapActivityToCompanies(db, event, user.memberships);
     for (const membership of user.memberships) {
       const companyId = membership.companyId;
       const dayKey = localDate(occurredAt, membership.company.timezone).snap;

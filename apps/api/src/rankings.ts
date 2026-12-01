@@ -83,10 +83,10 @@ export class Rankings {
   async plan(userId: string) {
     const user = await this.db.user.findUniqueOrThrow({ where: { id: userId }, include: { schedule: true, profile: true } });
     const events = await this.db.activityEvent.findMany({
-      where: { userId, kind: 'STREAK_DAY', occurredAt: { gte: new Date(Date.now() - 180 * 86_400_000) } },
-      select: { sourceKey: true },
+      where: { userId, kind: { in: ['STREAK_DAY', 'SESSION_TOTAL', 'QUIZ_COMPLETE'] }, occurredAt: { gte: new Date(Date.now() - 180 * 86_400_000) } },
+      select: { occurredAt: true },
     });
-    const dates = new Set(events.flatMap(({ sourceKey }) => sourceKey?.startsWith('streak:') ? [sourceKey.slice(7)] : []));
+    const dates = new Set(events.map(({ occurredAt }) => localDate(occurredAt, user.timezone).snap));
     return {
       minutes: user.schedule?.minutes ?? 10, streak: currentStreak(dates, new Date(), user.timezone),
       practicedToday: dates.has(localDate(new Date(), user.timezone).snap),
