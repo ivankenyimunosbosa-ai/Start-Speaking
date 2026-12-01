@@ -39,3 +39,9 @@ Caddy, PostgreSQL, Redis y contenedores OCI permiten desplegar el sistema en un 
 ## Incorporación de empleados
 
 El asistente de cuatro pasos guarda cada paso en la cuenta y permite retomarlo en web o móvil. Se puede practicar sin pertenecer a una empresa. Los enlaces de invitación son de un solo uso, caducan y se guardan por hash. Para aceptar una invitación dirigida a una dirección concreta, el empleado primero verifica esa dirección mediante un enlace por correo. La primera verificación invalida la contraseña provisional y las sesiones abiertas de esa cuenta. La persona conserva el acceso por enlace, con lo que una contraseña elegida por un tercero antes de verificar el correo no adquiere permisos corporativos. Si el dominio verificado identifica una sola empresa activa, se concede el rol de empleado. Las solicitudes de alta requieren una decisión del administrador de plataforma y quedan auditadas.
+
+## Práctica de conversación
+
+El navegador negocia WebRTC con una credencial efímera. El flujo alternativo procesa cada grabación en memoria, transcribe el audio, obtiene una respuesta del tutor y sintetiza su voz. Expo usa grabación por turnos y archivos temporales de caché durante la grabación y reproducción. La API solo acepta operaciones sobre sesiones del propietario y genera el contexto a partir del perfil, el escenario y las correcciones recientes. El sistema guarda el consentimiento por sesión, las transcripciones y el resumen privado. Una limpieza programada elimina los textos y correcciones al vencer la retención. Las métricas futuras del ranking deberán basarse en actividad de habla verificada por el servidor.
+
+La transcripción permite señalar correcciones de idioma y vocabulario. Una evaluación de pronunciación requiere información acústica y un proveedor apto para evaluarla. La API conserva el campo para ese resultado.

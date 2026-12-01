@@ -8,6 +8,13 @@ const schema = z.object({
   PUBLIC_WEB_URL: z.url().default('http://localhost:3000'),
   SMTP_URL: z.string().optional(),
   SMTP_FROM: z.string().optional(),
+  OPENAI_API_KEY: z.string().optional(),
+  OPENAI_REALTIME_MODEL: z.string().optional(),
+  OPENAI_STT_MODEL: z.string().optional(),
+  OPENAI_TEXT_MODEL: z.string().optional(),
+  OPENAI_TTS_MODEL: z.string().optional(),
+  OPENAI_VOICE: z.string().optional(),
+  TRANSCRIPT_RETENTION_DAYS: z.coerce.number().int().min(1).max(365).default(90),
   PORT: z.coerce.number().int().positive().default(4000),
 });
 export const config = schema.parse(process.env);
