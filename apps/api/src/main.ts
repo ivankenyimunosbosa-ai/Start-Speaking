@@ -1,12 +1,13 @@
 import 'reflect-metadata';
 import {
   BadRequestException, Body, Controller, Get, Headers, HttpCode, Inject,
-  Module, Param, Post, ServiceUnavailableException,
+  Module, Param, Patch, Post, ServiceUnavailableException,
 } from '@nestjs/common';
 import { APP_GUARD, NestFactory } from '@nestjs/core';
 import { ThrottlerGuard, ThrottlerModule } from '@nestjs/throttler';
 import {
   credentialsSchema, magicRequestSchema, magicVerifySchema, refreshSchema, registerSchema, uuidSchema,
+  companyRequestReview, inviteCreate, onboardingUpdate,
 } from '@start/types';
 import helmet from 'helmet';
 import pino from 'pino';
@@ -15,6 +16,7 @@ import { requireCompany, requirePlatformAdmin } from './access';
 import { Auth } from './auth';
 import { config } from './config';
 import { Database } from './database';
+import { Onboarding } from './onboarding';
 
 const logger = pino();
 function parse<T>(schema: ZodType<T>, input: unknown): T {
@@ -25,7 +27,8 @@ function parse<T>(schema: ZodType<T>, input: unknown): T {
 
 @Controller()
 class Routes {
-  constructor(@Inject(Auth) private readonly auth: Auth, @Inject(Database) private readonly db: Database) {}
+  constructor(@Inject(Auth) private readonly auth: Auth, @Inject(Database) private readonly db: Database,
+    @Inject(Onboarding) private readonly onboarding: Onboarding) {}
 
   @Get('health')
   async health() {
@@ -76,6 +79,32 @@ class Routes {
   @Get('me')
   me(@Headers('authorization') authorization?: string) { return this.auth.identity(authorization); }
 
+  @Get('onboarding')
+  async profile(@Headers('authorization') authorization?: string) {
+    return this.onboarding.read((await this.auth.identity(authorization)).id);
+  }
+
+  @Patch('onboarding')
+  async saveProfile(@Body() body: unknown, @Headers('authorization') authorization?: string) {
+    return this.onboarding.update((await this.auth.identity(authorization)).id, parse(onboardingUpdate, body));
+  }
+
+  @Post('companies/:companyId/invitations')
+  async invite(@Body() body: unknown, @Param('companyId') companyId: string, @Headers('authorization') authorization?: string) {
+    return this.onboarding.issueInvite(await this.auth.identity(authorization), parse(uuidSchema, companyId), parse(inviteCreate, body));
+  }
+
+  @Get('admin/company-requests')
+  async requests(@Headers('authorization') authorization?: string) {
+    return this.onboarding.requests(await this.auth.identity(authorization));
+  }
+
+  @Patch('admin/company-requests/:requestId')
+  async review(@Body() body: unknown, @Param('requestId') requestId: string, @Headers('authorization') authorization?: string) {
+    return this.onboarding.review(await this.auth.identity(authorization), parse(uuidSchema, requestId),
+      parse(companyRequestReview, body).decision);
+  }
+
   @Get('companies/:companyId/overview')
   async company(@Param('companyId') rawCompanyId: string, @Headers('authorization') authorization?: string) {
     const companyId = parse(uuidSchema, rawCompanyId);
@@ -94,7 +123,7 @@ class Routes {
 @Module({
   imports: [ThrottlerModule.forRoot([{ ttl: 60_000, limit: 30 }])],
   controllers: [Routes],
-  providers: [Auth, Database, { provide: APP_GUARD, useClass: ThrottlerGuard }],
+  providers: [Auth, Database, Onboarding, { provide: APP_GUARD, useClass: ThrottlerGuard }],
 })
 class AppModule {}
 

@@ -12,3 +12,9 @@ label { display: grid; gap: .4rem; }
 input { min-height: var(--touch); padding: .5rem; font: inherit; border: 1px solid var(--muted); border-radius: .35rem; }
 :focus-visible { outline: 3px solid var(--primaryStrong); outline-offset: 3px; }
 [role="alert"] { color: var(--error); }
+
+select { min-height: var(--touch); padding: .5rem; font: inherit; border: 1px solid var(--muted); border-radius: .35rem; background: var(--paper); color: var(--ink); }
+label.check { min-height: var(--touch); display: flex; align-items: center; gap: .75rem; }
+.check input { min-height: auto; width: 1.125rem; height: 1.125rem; }
+fieldset { border: 1px solid var(--muted); border-radius: .35rem; }
+button:disabled { opacity: .7; cursor: wait; }
