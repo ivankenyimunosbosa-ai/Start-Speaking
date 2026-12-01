@@ -54,3 +54,33 @@ jobs:
           grep -Fq "Worker schedules registered" /tmp/start-speaking-worker.log
       - run: pnpm --filter @start/web exec playwright install --with-deps chromium
       - run: pnpm --filter @start/web test:e2e
+
+  containers:
+    runs-on: ubuntu-latest
+    env:
+      DOMAIN: localhost
+      POSTGRES_PASSWORD: local-ci-only
+      DATABASE_URL: postgresql://speaking:local-ci-only@postgres:5432/speaking
+      JWT_SECRET: ci-fixture-key-for-containers-at-least-32-characters
+    steps:
+      - uses: actions/checkout@v4
+      - name: Validate release configuration
+        run: |
+          docker compose config --quiet
+          bash -n infra/deploy.sh
+          sh -n infra/backup.sh
+      - name: Build and verify the deployment
+        run: |
+          docker compose build api web
+          docker compose up -d --wait postgres redis
+          docker compose run --rm migrate
+          docker compose run --rm backup sh /scripts/backup.sh once
+          docker compose up -d --no-build --wait --wait-timeout 180 api web worker proxy
+          curl --insecure --retry 5 --retry-connrefused --fail --silent https://localhost/api/health
+          curl --insecure --fail --silent https://localhost/manifest.webmanifest
+      - name: Collect logs
+        if: failure()
+        run: docker compose logs --no-color
+      - name: Clean up containers
+        if: always()
+        run: docker compose down --volumes

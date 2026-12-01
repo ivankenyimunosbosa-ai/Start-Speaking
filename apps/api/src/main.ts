@@ -1,9 +1,10 @@
 import 'reflect-metadata';
 import {
   BadRequestException, Body, Controller, Get, Headers, HttpCode, Inject,
-  Module, Param, Patch, Post, ServiceUnavailableException,
+  Module, Param, Patch, Post, ServiceUnavailableException, UseInterceptors, UploadedFile,
 } from '@nestjs/common';
 import { APP_GUARD, NestFactory } from '@nestjs/core';
+import { FileInterceptor } from '@nestjs/platform-express';
 import { ThrottlerGuard, ThrottlerModule } from '@nestjs/throttler';
 import {
   credentialsSchema, magicRequestSchema, magicVerifySchema, refreshSchema, registerSchema, uuidSchema,
@@ -14,6 +15,8 @@ import pino from 'pino';
 import type { ZodType } from 'zod';
 import { requireCompany, requirePlatformAdmin } from './access';
 import { Auth } from './auth';
+import { AccountRoutes, Accounts } from './accounts';
+import { RealtimeEvidence } from './realtime-evidence';
 import { OpenAiProvider } from './ai';
 import { ConversationRoutes, Conversations } from './conversations';
 import { config } from './config';
@@ -39,7 +42,8 @@ function parse<T>(schema: ZodType<T>, input: unknown): T {
 @Controller()
 class Routes {
   constructor(@Inject(Auth) private readonly auth: Auth, @Inject(Database) private readonly db: Database,
-    @Inject(Onboarding) private readonly onboarding: Onboarding) {}
+    @Inject(Onboarding) private readonly onboarding: Onboarding,
+    @Inject(OpenAiProvider) private readonly ai: OpenAiProvider) {}
 
   @Get('health')
   async health() {
@@ -100,6 +104,23 @@ class Routes {
     return this.onboarding.update((await this.auth.identity(authorization)).id, parse(onboardingUpdate, body));
   }
 
+  @Post('onboarding/voice-level')
+  @HttpCode(200)
+  @UseInterceptors(FileInterceptor('audio', { limits: { fileSize: 2 * 1024 * 1024, files: 1, fields: 1 } }))
+  async voiceLevel(@UploadedFile() file: { buffer: Buffer; mimetype: string; originalname: string },
+    @Body('consent') consent: unknown, @Headers('authorization') authorization?: string) {
+    const { id } = await this.auth.identity(authorization);
+    if (consent !== 'true' || !file || !/^audio\/(ogg|webm|mp4|mpeg|wav|x-wav|m4a|x-m4a)(;|$)/i.test(file.mimetype)) {
+      throw new BadRequestException();
+    }
+    const { text } = await this.ai.transcribe(file, id);
+    if ((text.match(/\p{L}{2,}/gu)?.length ?? 0) < 8) throw new BadRequestException();
+    const level = await this.ai.assessLevel(text, id);
+    await this.db.employeeProfile.upsert({ where: { userId: id }, update: { estimatedLevel: level },
+      create: { userId: id, estimatedLevel: level, technicalInterests: [], everydayInterests: [], goals: [] } });
+    return { level };
+  }
+
   @Post('companies/:companyId/invitations')
   async invite(@Body() body: unknown, @Param('companyId') companyId: string, @Headers('authorization') authorization?: string) {
     return this.onboarding.issueInvite(await this.auth.identity(authorization), parse(uuidSchema, companyId), parse(inviteCreate, body));
@@ -133,8 +154,8 @@ class Routes {
 
 @Module({
   imports: [ThrottlerModule.forRoot([{ ttl: 60_000, limit: 30 }])],
-  controllers: [Routes, ConversationRoutes, NewsRoutes, QuizRoutes, NotificationRoutes, RankingRoutes, CompanyPanelRoutes, PlatformRoutes],
-  providers: [Auth, Database, Onboarding, Conversations, OpenAiProvider, TranscriptRetention, News, Quizzes, Push, Rankings, Notifications, CompanyPanels, PlatformAdministration, PlatformMetrics, { provide: APP_GUARD, useClass: ThrottlerGuard }],
+  controllers: [Routes, ConversationRoutes, NewsRoutes, QuizRoutes, NotificationRoutes, RankingRoutes, CompanyPanelRoutes, PlatformRoutes, AccountRoutes],
+  providers: [Auth, Database, Onboarding, Conversations, OpenAiProvider, TranscriptRetention, News, Quizzes, Push, Rankings, Notifications, CompanyPanels, PlatformAdministration, PlatformMetrics, Accounts, RealtimeEvidence, { provide: APP_GUARD, useClass: ThrottlerGuard }],
 })
 class AppModule {}
 

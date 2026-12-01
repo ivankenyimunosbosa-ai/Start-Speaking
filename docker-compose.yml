@@ -12,9 +12,19 @@ services:
       interval: 5s
       timeout: 3s
       retries: 20
+    restart: unless-stopped
   redis:
     image: redis:7-alpine
+    volumes:
+      - redis:/data
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 5s
+      timeout: 3s
+      retries: 20
+    restart: unless-stopped
   migrate:
+    image: ${API_IMAGE:-start-speaking-api:local}
     build:
       context: .
       dockerfile: infra/Dockerfile
@@ -23,6 +33,9 @@ services:
     environment: &apiEnv
       DATABASE_URL: ${DATABASE_URL:?Define DATABASE_URL}
       JWT_SECRET: ${JWT_SECRET:?Define JWT_SECRET}
+      PUBLIC_WEB_URL: https://${DOMAIN:?Define DOMAIN}
+      SMTP_URL: ${SMTP_URL:-}
+      SMTP_FROM: ${SMTP_FROM:-}
       REDIS_URL: redis://redis:6379
       NOTIFICATION_DAILY_CAP: ${NOTIFICATION_DAILY_CAP:-2}
       NOTIFICATION_WINDOWS: ${NOTIFICATION_WINDOWS:-}
@@ -32,10 +45,6 @@ services:
       WEB_PUSH_ALLOWED_HOSTS: ${WEB_PUSH_ALLOWED_HOSTS:-fcm.googleapis.com,updates.push.services.mozilla.com,web.push.apple.com,*.notify.windows.com}
       EXPO_PUSH_ENABLED: ${EXPO_PUSH_ENABLED:-false}
       EXPO_PUSH_ACCESS_TOKEN: ${EXPO_PUSH_ACCESS_TOKEN:-}
-      OPENAI_STT_TIMESTAMPS: ${OPENAI_STT_TIMESTAMPS:-false}
-      PUBLIC_WEB_URL: https://${DOMAIN:?Define DOMAIN}
-      SMTP_URL: ${SMTP_URL:-}
-      SMTP_FROM: ${SMTP_FROM:-}
       NEWS_ALLOWED_HOSTS: ${NEWS_ALLOWED_HOSTS:-}
       NEWS_REFRESH_MINUTES: ${NEWS_REFRESH_MINUTES:-60}
       AI_UNIT_COSTS: ${AI_UNIT_COSTS:-}
@@ -46,21 +55,29 @@ services:
       OPENAI_TEXT_MODEL: ${OPENAI_TEXT_MODEL:-}
       OPENAI_TTS_MODEL: ${OPENAI_TTS_MODEL:-}
       OPENAI_VOICE: ${OPENAI_VOICE:-}
+      OPENAI_STT_TIMESTAMPS: ${OPENAI_STT_TIMESTAMPS:-false}
       TRANSCRIPT_RETENTION_DAYS: ${TRANSCRIPT_RETENTION_DAYS:-90}
     depends_on:
       postgres:
         condition: service_healthy
   api:
+    image: ${API_IMAGE:-start-speaking-api:local}
     build:
       context: .
       dockerfile: infra/Dockerfile
       target: api
     environment: *apiEnv
     restart: unless-stopped
+    healthcheck:
+      test: ["CMD", "node", "-e", "fetch('http://127.0.0.1:4000/health').then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))"]
+      interval: 8s
+      timeout: 5s
+      retries: 10
     depends_on:
       migrate:
         condition: service_completed_successfully
   worker:
+    image: ${API_IMAGE:-start-speaking-api:local}
     build:
       context: .
       dockerfile: infra/Dockerfile
@@ -72,8 +89,9 @@ services:
       migrate:
         condition: service_completed_successfully
       redis:
-        condition: service_started
+        condition: service_healthy
   web:
+    image: ${WEB_IMAGE:-start-speaking-web:local}
     build:
       context: .
       dockerfile: infra/Dockerfile
@@ -81,7 +99,14 @@ services:
     environment:
       INTERNAL_API_URL: http://api:4000
       APP_NAME: ${APP_NAME:-}
+      PRIVACY_NOTICE: ${PRIVACY_NOTICE:-}
+      TERMS_NOTICE: ${TERMS_NOTICE:-}
     restart: unless-stopped
+    healthcheck:
+      test: ["CMD", "node", "-e", "fetch('http://127.0.0.1:3000/manifest.webmanifest').then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))"]
+      interval: 8s
+      timeout: 5s
+      retries: 10
   proxy:
     image: caddy:2-alpine
     environment:
@@ -94,7 +119,26 @@ services:
       - caddy-data:/data
       - caddy-config:/config
     restart: unless-stopped
+  backup:
+    image: postgres:17-alpine
+    command: ["sh", "/scripts/backup.sh"]
+    environment:
+      PGHOST: postgres
+      PGUSER: speaking
+      PGDATABASE: speaking
+      PGPASSWORD: ${POSTGRES_PASSWORD:?Define POSTGRES_PASSWORD}
+      BACKUP_RETENTION_DAYS: ${BACKUP_RETENTION_DAYS:-14}
+      BACKUP_INTERVAL_SECONDS: ${BACKUP_INTERVAL_SECONDS:-86400}
+    depends_on:
+      postgres:
+        condition: service_healthy
+    volumes:
+      - ./infra/backup.sh:/scripts/backup.sh:ro
+      - postgres-backups:/backups
+    restart: unless-stopped
 volumes:
   postgres:
+  redis:
+  postgres-backups:
   caddy-data:
   caddy-config:

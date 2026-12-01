@@ -1,6 +1,6 @@
 # Start-Speaking
 
-Repositorio de la aplicación de inglés hablado para ingenieros. La primera fase incluye la base del monorepo y acceso de empleado, empresa y administración.
+Repositorio de la aplicación de inglés hablado para ingenieros. Incluye una web instalable, la app Expo para iOS y Android y los paneles de empresa y administración. El backend usa PostgreSQL y el worker usa Redis.
 
 ## Desarrollo local
 
@@ -22,7 +22,7 @@ Consulta [la arquitectura](docs/ARCHITECTURE.md) y [el despliegue](docs/DEPLOY.m
 
 ## Práctica por voz
 
-Configura las variables OPENAI de `.env.example` en la API con los modelos y una voz disponibles para tu cuenta. En «Hablar», el navegador intenta Realtime y pasa a grabación por turnos si falla. La app móvil usa grabaciones por turnos. El micrófono web requiere HTTPS o localhost.
+Configura las variables OPENAI de `.env.example` en la API con los modelos y una voz disponibles para tu cuenta. En «Hablar», el navegador intenta Realtime y pasa a grabación por turnos si falla. La app móvil usa grabaciones por turnos. El micrófono web requiere HTTPS o localhost. La prueba de 30 segundos estima gramática y vocabulario a partir de la transcripción.
 
 ## Noticias de ingeniería
 
@@ -30,6 +30,10 @@ El seed incluye tres noticias ficticias, con sus fuentes desactivadas y marcadas
 
 ## Ranking y avisos
 
-El seed aplica pesos y topes de ejemplo. El ranking semanal y mensual usa la zona horaria de la empresa y las preferencias de alias. Los minutos de voz puntúan cuando el proveedor devuelve segmentos de habla verificables. Para el modo por turnos, activa OPENAI_STT_TIMESTAMPS solo si el modelo de transcripción admite verbose_json. Las transcripciones enviadas por el cliente Realtime sirven para el feedback y no se usan como prueba de duración.
+El seed aplica pesos y topes de ejemplo. El ranking semanal y mensual usa la zona horaria de la empresa y las preferencias de alias. Los minutos de voz puntúan cuando el proveedor devuelve segmentos de habla verificables. Para el modo por turnos, activa OPENAI_STT_TIMESTAMPS solo si el modelo de transcripción admite verbose_json. En Realtime, el servidor solo puntúa segmentos con actividad de habla y transcripción observadas en la conexión de control del proveedor. Las transcripciones enviadas por el navegador sirven para el feedback.
 
 Para probar el trabajo en segundo plano desde local, con Redis en marcha configura REDIS_URL y ejecuta pnpm --filter @start/api worker después de compilar. Los avisos web requieren VAPID. Configura EXPO_PUSH_ENABLED y el identificador público de EAS en el cliente móvil para permitir el registro de avisos nativos.
+
+## Estado y pruebas
+
+La CI ejecuta lint, TypeScript, unitarios, migraciones, seed, Playwright, exportación de Expo y un arranque de los contenedores con datos de prueba. Revisa docs/DEPLOY.md para configurar los proveedores, el servidor y las tiendas. Los textos legales, dominio, tarifas y marca comercial siguen siendo configurables. Las credenciales y los textos legales se cargan fuera del repositorio.

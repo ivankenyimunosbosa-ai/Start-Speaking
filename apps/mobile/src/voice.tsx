@@ -37,6 +37,7 @@ export function MobileVoice({ request, close, suggestedTopic, quiz }: { request:
   const finishRef = useRef<() => void>(() => {});
   const clip = useRef<ReturnType<typeof setTimeout> | null>(null);
   const recordingLock = useRef(false);
+  const autoEnd = useRef(false);
 
   useEffect(() => {
     void request<Save[]>('/conversations').then(setHistory).catch(() => {});
@@ -77,6 +78,7 @@ export function MobileVoice({ request, close, suggestedTopic, quiz }: { request:
       if (!permission.granted) { setError('Permite el acceso al micrófono en los ajustes del dispositivo.'); return; }
       const active = await request<Session>('/conversations', 'POST', { mode, topic, minutes, consent, origin: suggestedTopic ? 'NEWS' : 'HOME' });
       setTurns([]);
+      autoEnd.current = false;
       setLanguage('en');
       setPaused(false);
       setRemaining(minutes * 60);
@@ -144,7 +146,12 @@ export function MobileVoice({ request, close, suggestedTopic, quiz }: { request:
     finally { setBusy(false); }
   }
 
-  useEffect(() => { stop.current = () => { void sendClip(); }; finishRef.current = () => { void finish(); }; });
+  useEffect(() => {
+    stop.current = () => { void sendClip(); };
+    finishRef.current = () => {
+      if (!busy && !recordingLock.current && !autoEnd.current) { autoEnd.current = true; void finish(); }
+    };
+  });
 
   return <ScrollView contentContainerStyle={styles.page} keyboardShouldPersistTaps="handled">
     <Text accessibilityRole="header" style={styles.title}>Hablar en inglés</Text>

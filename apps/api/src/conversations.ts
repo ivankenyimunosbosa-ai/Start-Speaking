@@ -1,5 +1,6 @@
+import { createHash } from 'node:crypto';
 import {
-  BadRequestException, Body, ConflictException, Controller, Get, Headers, HttpCode, Inject,
+  BadRequestException, UnauthorizedException, Body, ConflictException, Controller, Get, Headers, HttpCode, Inject,
   Injectable, NotFoundException, Param, Post, UploadedFile, UseInterceptors,
 } from '@nestjs/common';
 import { FileInterceptor } from '@nestjs/platform-express';
@@ -7,7 +8,8 @@ import { Throttle } from '@nestjs/throttler';
 import type { ConversationSession } from '@prisma/client';
 import { conversationTurn, finishSession, privateFeedback, sessionStart, turnLanguage, uuidSchema,
   type ConversationTurn, type SessionStart, type VoiceLanguage } from '@start/types';
-import type { ZodType } from 'zod';
+import { z, type ZodType } from 'zod';
+import { RealtimeEvidence } from './realtime-evidence';
 import { OpenAiProvider, type AiProvider } from './ai';
 import { Auth } from './auth';
 import { config } from './config';
@@ -29,7 +31,8 @@ function parse<T>(schema: ZodType<T>, input: unknown): T {
 @Injectable()
 export class Conversations {
   constructor(@Inject(Database) private readonly db: Database,
-    @Inject(OpenAiProvider) private readonly provider: AiProvider) {}
+    @Inject(OpenAiProvider) private readonly provider: AiProvider,
+    @Inject(RealtimeEvidence) private readonly evidence: RealtimeEvidence) {}
 
   async start(userId: string, input: SessionStart) {
     const profile = await this.db.employeeProfile.findUnique({ where: { userId } });
@@ -77,7 +80,26 @@ export class Conversations {
   async connect(userId: string, id: string) {
     const session = await this.owned(userId, id);
     this.checkActive(session);
-    return this.provider.realtime(await this.prompt(session), userId);
+    const grant = await this.provider.realtime(await this.prompt(session), userId);
+    const rtGrantHash = createHash('sha256').update(grant.secret).digest('hex');
+    const saved = await this.db.conversationSession.updateMany({ where: { id, userId, status: 'ACTIVE' },
+      data: { rtGrantHash, rtGrantUntil: new Date(grant.expiresAt * 1000) } });
+    if (!saved.count) throw new ConflictException();
+    return grant;
+  }
+
+  async negotiate(userId: string, id: string, input: { secret: string; offer: string }) {
+    const session = await this.owned(userId, id);
+    this.checkActive(session);
+    const rtGrantHash = createHash('sha256').update(input.secret).digest('hex');
+    const claimed = await this.db.conversationSession.updateMany({
+      where: { id, userId, status: 'ACTIVE', rtGrantHash, rtGrantUntil: { gt: new Date() } },
+      data: { rtGrantHash: null, rtGrantUntil: null },
+    });
+    if (!claimed.count) throw new UnauthorizedException();
+    const result = await this.provider.answerSdp(input.secret, input.offer);
+    if (result.callId) await this.evidence.attach(id, result.callId, (session.minutes + 3) * 60);
+    return { answer: result.answer };
   }
 
   private async turns(sessionId: string, take = 50): Promise<ConversationTurn[]> {
@@ -135,6 +157,7 @@ export class Conversations {
       data: { status: 'FINISHING', endedAt: now },
     });
     if (!claim.count) throw new ConflictException();
+    this.evidence.stop(id);
     try {
       const stored = await this.turns(id);
       const turns = [...stored, ...incoming].slice(-60);
@@ -189,7 +212,8 @@ export class Conversations {
       this.turns(id),
       this.db.sessionFeedback.findUnique({ where: { sessionId: id }, select: { details: true } }),
     ]);
-    return { ...session, turns, feedback: feedback?.details ?? null };
+    const { id: sessionId, topic, mode, startedAt, endedAt, effectiveSeconds, spanishSwitches, status } = session;
+    return { id: sessionId, topic, mode, startedAt, endedAt, effectiveSeconds, spanishSwitches, status, turns, feedback: feedback?.details ?? null };
   }
 
   topics() { return sampleTopics; }
@@ -226,6 +250,16 @@ export class ConversationRoutes {
   @Throttle({ default: { limit: 8, ttl: 60_000 } })
   async connect(@Param('id') id: string, @Headers('authorization') authorization?: string) {
     return this.conversations.connect((await this.auth.identity(authorization)).id, parse(uuidSchema, id));
+  }
+
+  @Post(':id/negotiate')
+  @HttpCode(200)
+  @Throttle({ default: { limit: 8, ttl: 60_000 } })
+  async negotiate(@Param('id') id: string, @Body() input: unknown, @Headers('authorization') authorization?: string) {
+    const body = parse(z.object({
+      secret: z.string().regex(/^[A-Za-z0-9._-]{8,512}$/), offer: z.string().startsWith('v=0').max(64000),
+    }), input);
+    return this.conversations.negotiate((await this.auth.identity(authorization)).id, parse(uuidSchema, id), body);
   }
 
   @Post(':id/turn')

@@ -71,6 +71,7 @@ model User {
   devices DeviceToken[]
   notifications ScheduledNotification[]
   aiUsage AiUsage[]
+  rankMovement RankMovement?
   companyMetrics CompanyActivity[]
   createdAt     DateTime        @default(now())
 }
@@ -230,6 +231,9 @@ model ConversationSession {
   endedAt          DateTime?
   effectiveSeconds Int @default(0)
   verifiedSpeechSeconds Int @default(0)
+  rtGrantHash String?
+  rtGrantUntil DateTime?
+  speechEvidence ConversationSpeechEvidence[]
   spanishSwitches  Int @default(0)
   user             User @relation(fields: [userId], references: [id], onDelete: Cascade)
   scenario         Scenario? @relation(fields: [scenarioId], references: [id], onDelete: SetNull)
@@ -507,4 +511,20 @@ model NotificationPolicy {
   id        String   @id
   dailyCap  Int
   updatedAt DateTime @updatedAt
+}
+
+model ConversationSpeechEvidence {
+  sessionId      String              @db.Uuid
+  providerItemId String
+  seconds        Int
+  session        ConversationSession @relation(fields: [sessionId], references: [id], onDelete: Cascade)
+
+  @@id([sessionId, providerItemId])
+}
+
+model RankMovement {
+  userId    String   @id @db.Uuid
+  places    Int
+  updatedAt DateTime @updatedAt
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
 }

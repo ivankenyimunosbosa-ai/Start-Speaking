@@ -18,13 +18,12 @@ export async function PortalView({ portal, error }: { portal: Portal; error?: st
     : [null, null, null];
   const featured = headlines?.[0];
   return <main>
-    <h1>{titles[portal]}</h1>
+    <h1>{user && portal === 'app' ? 'Inicio' : titles[portal]}</h1>
     {error && <p role="alert">{error === 'service' ? t.unavailable : t.invalid}</p>}
     {user ? <>
       <p>{permitted ? t.welcome + ', ' + user.name : portalText.denied}</p>
       {portal === 'app' && <>
-        <nav aria-label="Actividades"><Link href="/mi-perfil">Configurar mi perfil</Link> <Link href="/hablar">Hablar</Link>
-          <Link href="/noticias">Noticias</Link> <Link href="/test">Test</Link> <Link href="/ranking">Ranking</Link></nav>
+        <p><Link href="/mi-perfil">Configurar mi perfil</Link></p>
         {today && <section className="story"><h2>Plan del día</h2><p>{today.minutes} min · Racha de {today.streak} días</p>
           <Link href={'/hablar?tema=' + encodeURIComponent(today.topic)}>Empezar práctica sugerida</Link></section>}
         {featured && <section className="story"><h2>Noticia destacada</h2>

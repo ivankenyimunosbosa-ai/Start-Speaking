@@ -23,7 +23,7 @@ async function save(response: Response) {
   jar.set('refresh', refreshToken, { ...cookieOptions, maxAge: 30 * 24 * 3600 });
 }
 
-export async function login(portal: Portal, form: FormData) {
+export async function login(portal: Portal, form: FormData, onboarding = false) {
   const response = await fetch(api + '/auth/login', {
     method: 'POST', headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify({ email: form.get('email'), password: form.get('password'),
@@ -31,7 +31,7 @@ export async function login(portal: Portal, form: FormData) {
   }).catch(() => null);
   if (!response?.ok) redirect('/' + portal + '?error=' + (response && response.status < 500 ? 'credentials' : 'service'));
   await save(response);
-  redirect('/' + portal);
+  redirect(onboarding && portal === 'app' ? '/mi-perfil' : '/' + portal);
 }
 
 export async function refresh(portal: Portal) {
@@ -75,7 +75,7 @@ export async function register(form: FormData) {
     body: JSON.stringify({ email: form.get('email'), name: form.get('name'), password: form.get('password') }),
   }).catch(() => null);
   if (!response?.ok) redirect('/registro?error=' + (response && response.status < 500 ? 'credentials' : 'service'));
-  await login('app', form);
+  await login('app', form, true);
 }
 
 export async function requestMagic(form: FormData) {

@@ -36,3 +36,30 @@ main.wide { width: min(100% - 2rem, 72rem); }
 .chart li { display: grid; grid-template-columns: 6rem 1fr 6rem; align-items: center; gap: .5rem; }
 .chart meter { width: 100%; accent-color: var(--primary); }
 section { margin-block: 1.25rem; }
+
+.employee-rail { width: 15rem; position: fixed; inset: 0 auto 0 0; z-index: 3; background: var(--paper); border-right: 1px solid var(--primaryTint); padding: 1.4rem 1rem; }
+.employee-brand { display: flex; padding: 0 .25rem; gap: .75rem; background: transparent; text-decoration: none; line-height: 1.2; margin-bottom: 2rem; }
+.employee-brand > span { flex: 0 0 2.7rem; display: grid; place-items: center; min-height: 2.7rem; border-radius: .65rem; background: var(--primaryStrong); color: var(--paper); }
+.employee-rail nav { display: flex; flex-direction: column; gap: .3rem; }
+.employee-rail nav a { gap: .75rem; display: flex; background: transparent; text-decoration: none; color: var(--muted); font-weight: 600; }
+.employee-rail nav a[aria-current="page"] { color: var(--primaryStrong); background: var(--primaryTint); }
+.employee-rail nav a:hover { color: var(--primaryStrong); background: var(--primaryTint); }
+.employee-content { margin-left: 15rem; padding: .01rem 1.2rem; }
+.employee-content main { margin: 3rem auto; }
+.skip-link { position: fixed; z-index: 10; top: .5rem; left: .5rem; transform: translateY(-180%); }
+.skip-link:focus { transform: none; }
+.legal-text { white-space: pre-wrap; overflow-wrap: anywhere; }
+textarea { min-height: 6rem; padding: .5rem; font: inherit; border: 1px solid var(--muted); border-radius: .35rem; resize: vertical; }
+details summary { padding: .6rem 0; min-height: 44px; cursor: pointer; }
+@media (max-width: 760px) {
+  .employee-rail { inset: auto 0 0; width: auto; padding: .25rem 0 calc(.25rem + env(safe-area-inset-bottom)); border: 0; border-top: 1px solid var(--primaryTint); }
+  .employee-brand { display: none; }
+  .employee-rail nav { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 0; }
+  .employee-rail nav a { padding: .25rem .1rem; gap: .15rem; font-size: .73rem; flex-direction: column; justify-content: center; }
+  .employee-content { margin: 0; padding: 0 0 4.5rem; }
+  .employee-content main { margin: 1.8rem auto; }
+  .chart li { grid-template-columns: 4.5rem 1fr 4rem; }
+}
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after { animation-duration: .01ms !important; scroll-behavior: auto !important; transition-duration: .01ms !important; }
+}

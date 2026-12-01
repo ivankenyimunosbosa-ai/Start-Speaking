@@ -96,7 +96,7 @@ export function VoicePractice({ topic, origin }: { topic?: string; origin: Sessi
     const peer = new RTCPeerConnection();
     current.peer = peer;
     const connected = new Promise<void>((resolve, reject) => {
-      const timeout = window.setTimeout(() => reject(new Error('Connection timed out')), 10_000);
+      const timeout = window.setTimeout(() => reject(new Error('Connection timed out')), 25_000);
       peer.onconnectionstatechange = () => {
         if (peer.connectionState === 'connected') { window.clearTimeout(timeout); resolve(); }
         if (['failed', 'disconnected', 'closed'].includes(peer.connectionState)) {
@@ -140,12 +140,8 @@ export function VoicePractice({ topic, origin }: { topic?: string; origin: Sessi
 
     const offer = await peer.createOffer();
     await peer.setLocalDescription(offer);
-    const answer = await fetch('https://api.openai.com/v1/realtime/calls', {
-      method: 'POST', headers: { Authorization: 'Bearer ' + key.secret, 'Content-Type': 'application/sdp' },
-      body: offer.sdp, signal: AbortSignal.timeout(15_000),
-    });
-    if (!answer.ok) throw new Error('Invalid SDP answer');
-    await peer.setRemoteDescription({ type: 'answer', sdp: await answer.text() });
+    const { answer } = await api<{ answer: string }>('/' + active.id + '/negotiate', { secret: key.secret, offer: offer.sdp });
+    await peer.setRemoteDescription({ type: 'answer', sdp: answer });
     await connected;
   }
 
@@ -265,6 +261,7 @@ export function VoicePractice({ topic, origin }: { topic?: string; origin: Sessi
       <label>Duración<select name="minutes">{[5, 10, 15, 20].map((value) => <option value={value} key={value}>{value} minutos</option>)}</select></label>
       <label>Conexión<select name="connection"><option value="realtime">Voz en directo</option><option value="turns">Grabación por turnos</option></select></label>
       <label className="check"><input type="checkbox" name="consent" required /> Acepto que se procese mi voz para la práctica y sus correcciones.</label>
+      <Link href="/privacidad">Política de privacidad</Link>
       <button disabled={busy}>Empezar práctica</button>
     </form>}
     {session && <section>

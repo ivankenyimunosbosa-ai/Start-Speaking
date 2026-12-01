@@ -41,6 +41,21 @@ export async function registerDevice(input: unknown) {
 
 export async function openNotification(id: string) {
   if (!uuidSchema.safeParse(id).success) return null;
-  const response = await request('/notifications/' + id + '/open', 'POST', {});
+  let response = await request('/notifications/' + id + '/open', 'POST', {});
+  if (!response || response.status === 401) {
+    const jar = await cookies();
+    const refresh = jar.get('refresh')?.value;
+    if (!refresh) return null;
+    const rotated = await fetch(api + '/auth/refresh', {
+      method: 'POST', headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ refreshToken: refresh }),
+    }).catch(() => null);
+    if (!rotated?.ok) return null;
+    const tokens = await rotated.json() as { accessToken: string; refreshToken: string };
+    const options = { httpOnly: true, secure: process.env.SECURE_COOKIES !== 'false', sameSite: 'lax' as const, path: '/' };
+    jar.set('access', tokens.accessToken, { ...options, maxAge: 600 });
+    jar.set('refresh', tokens.refreshToken, { ...options, maxAge: 30 * 24 * 3600 });
+    response = await request('/notifications/' + id + '/open', 'POST', {});
+  }
   return response?.ok ? await response.json() as { link: string } : null;
 }
