@@ -7,7 +7,7 @@ import { tokens } from '@start/ui';
 
 type Request = <T>(path: string, method?: 'GET' | 'POST', data?: unknown) => Promise<T>;
 
-export function MobileNews({ request, close, talk }: { request: Request; close: () => void; talk: (topic: string) => void }) {
+export function MobileNews({ request, close, talk, quiz }: { request: Request; close: () => void; talk: (topic: string) => void; quiz: (id: string) => void }) {
   const [articles, setArticles] = useState<NewsArticleView[]>([]);
   const [article, setArticle] = useState<NewsArticleView>();
   const [onlySaved, setOnlySaved] = useState(false);
@@ -87,6 +87,7 @@ export function MobileNews({ request, close, talk }: { request: Request; close: 
       <Button label={article.saved ? 'Quitar de guardadas' : 'Guardar noticia'} action={() => { void action({ action: article.saved ? 'UNSAVE' : 'SAVE' }); }} />
       <Button label="Compartir con mi equipo" action={() => { void action({ action: 'SHARE' }); }} />
       <Button label="Hablar sobre esta noticia" action={() => { player.pause(); void action({ action: 'TALK' }); talk(article.reading.title); }} />
+      <Button label="Test de la noticia" action={() => { player.pause(); quiz(article.id); }} />
       {!!article.glossary.length && <Text accessibilityRole="header" style={styles.subtitle}>Glosario</Text>}
       {article.glossary.map(({ word, translation }) => <View key={word} style={styles.story}>
         <Button label={word} selected={term === word} action={() => setTerm(term === word ? undefined : word)} />

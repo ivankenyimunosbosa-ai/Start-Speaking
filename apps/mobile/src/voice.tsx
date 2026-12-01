@@ -7,14 +7,14 @@ import { tokens } from '@start/ui';
 
 type Session = { id: string; topic: string; minutes: number };
 type AudioResult = { audio: string; contentType: string };
-type PracticeResult = { topic: string; turns: ConversationTurn[]; feedback: PrivateFeedback | null };
+type PracticeResult = { id: string; topic: string; turns: ConversationTurn[]; feedback: PrivateFeedback | null };
 type Save = { id: string; topic: string };
 type Request = <T>(path: string, method?: 'GET' | 'POST', data?: unknown) => Promise<T>;
 
 const sample = { ENGINEER: 'Give an update in a project meeting', EVERYDAY: 'Talk about plans for the weekend' };
 const unavailable = 'No se pudo completar la práctica. Comprueba el micrófono y vuelve a intentarlo.';
 
-export function MobileVoice({ request, close, suggestedTopic }: { request: Request; close: () => void; suggestedTopic?: string }) {
+export function MobileVoice({ request, close, suggestedTopic, quiz }: { request: Request; close: () => void; suggestedTopic?: string; quiz: (id: string) => void }) {
   const recorder = useAudioRecorder(RecordingPresets.HIGH_QUALITY);
   const player = useAudioPlayer();
   const [mode, setMode] = useState<SessionStart['mode']>('ENGINEER');
@@ -185,6 +185,7 @@ export function MobileVoice({ request, close, suggestedTopic }: { request: Reque
       {result.feedback?.corrections.map((item, index) => <Text key={index}>{item.original} → {item.better}. {item.explanation}</Text>)}
       {result.feedback?.terms.map((item, index) => <Text key={index}>{item.word} · {item.translation}</Text>)}
       {result.feedback && <Text>Siguiente tema sugerido · {result.feedback.nextTopic}</Text>}
+      {!!result.feedback?.terms.length && <Button label="Practicar los términos de la sesión" onPress={() => quiz(result.id)} />}
       <Button label="Volver a Hablar" onPress={() => setResult(undefined)} />
     </>}
     {!session && <Button label="Volver a Inicio" onPress={close} />}

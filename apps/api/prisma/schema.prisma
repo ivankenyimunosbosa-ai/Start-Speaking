@@ -60,6 +60,7 @@ model User {
   terms UserTerm[]
   privateVocabulary Term[]
   newsInteractions NewsInteraction[]
+  quizzes Quiz[]
   createdAt     DateTime        @default(now())
 }
 
@@ -248,6 +249,7 @@ model Term {
   translation  String
   owner        User @relation(fields: [ownerId], references: [id], onDelete: Cascade)
   users        UserTerm[]
+  quizQuestions QuizQuestion[]
 
   @@unique([ownerId, word])
 }
@@ -256,6 +258,8 @@ model UserTerm {
   userId     String @db.Uuid
   termId     String @db.Uuid
   status     String @default("NEW")
+  area       String @default("TECHNICAL")
+  successes  Int @default(0)
   nextReview DateTime @default(now())
   user       User @relation(fields: [userId], references: [id], onDelete: Cascade)
   term       Term @relation(fields: [termId], references: [id], onDelete: Cascade)
@@ -324,4 +328,57 @@ model NewsAudio {
   article     NewsArticle @relation(fields: [articleId], references: [id], onDelete: Cascade)
 
   @@id([articleId, level])
+}
+
+model Quiz {
+  id         String         @id @default(uuid()) @db.Uuid
+  userId     String         @db.Uuid
+  sourceKey  String
+  context    String
+  createdAt  DateTime       @default(now())
+  user       User           @relation(fields: [userId], references: [id], onDelete: Cascade)
+  questions  QuizQuestion[]
+  attempt    QuizAttempt?
+
+  @@unique([userId, sourceKey])
+}
+
+model QuizQuestion {
+  id          String       @id @default(uuid()) @db.Uuid
+  quizId      String       @db.Uuid
+  termId      String       @db.Uuid
+  area        String
+  position    Int
+  kind        String
+  prompt      String
+  options     String[]
+  correct     Int
+  explanation String
+  quiz        Quiz         @relation(fields: [quizId], references: [id], onDelete: Cascade)
+  term        Term         @relation(fields: [termId], references: [id], onDelete: Cascade)
+  answers     QuizAnswer[]
+
+  @@unique([quizId, position])
+}
+
+model QuizAttempt {
+  id           String       @id @default(uuid()) @db.Uuid
+  quizId       String       @unique @db.Uuid
+  startedAt    DateTime     @default(now())
+  lastAnswerAt DateTime?
+  completedAt  DateTime?
+  quiz         Quiz         @relation(fields: [quizId], references: [id], onDelete: Cascade)
+  answers      QuizAnswer[]
+}
+
+model QuizAnswer {
+  attemptId   String       @db.Uuid
+  questionId  String       @db.Uuid
+  option      Int
+  correct     Boolean
+  answeredAt  DateTime     @default(now())
+  attempt     QuizAttempt  @relation(fields: [attemptId], references: [id], onDelete: Cascade)
+  question    QuizQuestion @relation(fields: [questionId], references: [id], onDelete: Cascade)
+
+  @@id([attemptId, questionId])
 }

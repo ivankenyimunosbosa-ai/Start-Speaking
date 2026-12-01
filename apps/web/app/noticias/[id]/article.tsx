@@ -58,6 +58,7 @@ export function Article({ initial }: { initial: NewsArticleView }) {
       <button onClick={() => { void action('SHARE'); }}>Compartir con mi equipo</button>
       <Link href={'/hablar?origen=noticia&tema=' + encodeURIComponent(article.reading.title)}
         onClick={() => { void action('TALK'); }}>Hablar sobre esta noticia</Link>
+      <Link href={'/test?noticia=' + article.id}>Test de la noticia</Link>
     </nav>
     {audioSrc && <audio ref={audio} src={audioSrc} controls aria-label="Resumen en audio" />}
     {error && <p role="alert">{error}</p>}
