@@ -3,6 +3,7 @@ import Link from 'next/link';
 import { useState } from 'react';
 import { levels, slots, specialties } from '@start/types';
 import { saveProfile } from './actions';
+import { enableWebPush } from './push';
 import type { ProfileSnapshot } from '@start/types';
 
 const titles = ['Tú y tu sector', 'Tu empresa', 'Tus gustos', 'Tu horario'];
@@ -19,6 +20,7 @@ export function Wizard({ initial }: { initial: ProfileSnapshot }) {
   const [companyId, setCompanyId] = useState(initial.memberships[0]?.companyId ?? '');
   const [error, setError] = useState('');
   const [saving, setSaving] = useState(false);
+  const [pushStatus, setPushStatus] = useState('');
   const membership = profile.memberships.find((item) => item.companyId === companyId);
   const request = profile.companyRequests[0];
 
@@ -43,7 +45,10 @@ export function Wizard({ initial }: { initial: ProfileSnapshot }) {
         }
       };
       const skip = form.get('intent') === 'skip';
+      const permission = !skip && step === 4 && form.has('pushConsent')
+        ? enableWebPush().catch(() => 'No se pudo activar el envío de avisos.') : Promise.resolve('');
       const result = await saveProfile({ step, data: skip ? undefined : values() });
+      setPushStatus(await permission);
       if (!result.profile) { setError(result.error ?? 'No se pudo guardar.'); return; }
       if (step === 2 && !skip) sessionStorage.removeItem('companyInvitation');
       setProfile(result.profile);
@@ -54,6 +59,7 @@ export function Wizard({ initial }: { initial: ProfileSnapshot }) {
   }
 
   if (step > 4) return <main><h1>Tu perfil</h1>
+    {pushStatus && <p role="status">{pushStatus}</p>}
     <p>Bienvenido, {profile.name}. Tu primera práctica sugerida es explicar en inglés en qué trabajas y qué harás hoy.</p>
     <nav aria-label="Editar perfil">{titles.map((title, index) =>
       <button key={title} onClick={() => setStep(index + 1)}>{title}</button>)}</nav>

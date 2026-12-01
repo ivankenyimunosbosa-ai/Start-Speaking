@@ -1,6 +1,6 @@
 import {
   BadRequestException, Body, Controller, Get, Headers, HttpCode, Inject, Injectable,
-  NotFoundException, OnModuleDestroy, OnModuleInit, Param, Patch, Post, Query,
+  NotFoundException, Param, Patch, Post, Query,
 } from '@nestjs/common';
 import type { NewsArticle, NewsSource } from '@prisma/client';
 import { articleAdaptation, newsAction, newsLevel, sourceInput, uuidSchema, type Identity,
@@ -9,10 +9,10 @@ import type { ZodType } from 'zod';
 import { requirePlatformAdmin } from './access';
 import { OpenAiProvider } from './ai';
 import { Auth } from './auth';
-import { config } from './config';
 import { Database } from './database';
 import { readSource, sourceURL } from './news-reader';
 import { relevance } from './news-ranking';
+import { recordActivity } from './points';
 
 type Related = NewsArticle & { source: NewsSource };
 function parse<T>(schema: ZodType<T>, input: unknown): T {
@@ -22,23 +22,13 @@ function parse<T>(schema: ZodType<T>, input: unknown): T {
 }
 
 @Injectable()
-export class News implements OnModuleInit, OnModuleDestroy {
-  private timer?: ReturnType<typeof setInterval>;
+export class News {
   private readonly working = new Set<string>();
 
   constructor(@Inject(Database) private readonly db: Database,
     @Inject(OpenAiProvider) private readonly ai: OpenAiProvider) {}
 
-  onModuleInit() {
-    if (!config.NEWS_ALLOWED_HOSTS || !config.OPENAI_API_KEY) return;
-    this.timer = setInterval(() => { void this.refresh().catch(() => {}); }, config.NEWS_REFRESH_MINUTES * 60_000).unref();
-  }
-
-  onModuleDestroy() {
-    if (this.timer) clearInterval(this.timer);
-  }
-
-  private async refresh() {
+  async refresh() {
     const sources = await this.db.newsSource.findMany({ where: { enabled: true, example: false }, take: 100 });
     for (const source of sources) await this.ingest(source);
   }
@@ -170,9 +160,14 @@ export class News implements OnModuleInit, OnModuleDestroy {
         await db.userTerm.upsert({ where: { userId_termId: { userId, termId: term.id } }, update: {}, create: { userId, termId: term.id } });
       });
     }
-    await this.db.newsInteraction.upsert({
-      where: { userId_articleId_kind: { userId, articleId, kind: input.action } }, update: {},
-      create: { userId, articleId, kind: input.action },
+    await this.db.$transaction(async (db) => {
+      await db.newsInteraction.upsert({
+        where: { userId_articleId_kind: { userId, articleId, kind: input.action } }, update: {},
+        create: { userId, articleId, kind: input.action },
+      });
+      if (['VIEW', 'SAVE', 'SHARE'].includes(input.action)) {
+        await recordActivity(db, { userId, kind: 'NEWS_ACTION', quantity: 1, sourceKey: 'news:' + articleId + ':' + input.action });
+      }
     });
   }
 

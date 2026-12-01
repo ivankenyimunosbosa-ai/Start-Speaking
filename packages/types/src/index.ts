@@ -31,3 +31,4 @@ export type { ProfileSnapshot } from './profile';
 export * from './conversation';
 export * from './news';
 export * from './quiz';
+export * from './engagement';

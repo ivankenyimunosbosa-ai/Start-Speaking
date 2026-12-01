@@ -21,6 +21,9 @@ import { Database } from './database';
 import { Onboarding } from './onboarding';
 import { News, NewsRoutes } from './news';
 import { Quizzes, QuizRoutes } from './quizzes';
+import { Notifications, NotificationRoutes } from './notifications';
+import { Rankings, RankingRoutes } from './rankings';
+import { Push } from './push';
 import { TranscriptRetention } from './transcript-retention';
 
 const logger = pino();
@@ -127,8 +130,8 @@ class Routes {
 
 @Module({
   imports: [ThrottlerModule.forRoot([{ ttl: 60_000, limit: 30 }])],
-  controllers: [Routes, ConversationRoutes, NewsRoutes, QuizRoutes],
-  providers: [Auth, Database, Onboarding, Conversations, OpenAiProvider, TranscriptRetention, News, Quizzes, { provide: APP_GUARD, useClass: ThrottlerGuard }],
+  controllers: [Routes, ConversationRoutes, NewsRoutes, QuizRoutes, NotificationRoutes, RankingRoutes],
+  providers: [Auth, Database, Onboarding, Conversations, OpenAiProvider, TranscriptRetention, News, Quizzes, Push, Rankings, Notifications, { provide: APP_GUARD, useClass: ThrottlerGuard }],
 })
 class AppModule {}
 

@@ -22,3 +22,6 @@ button:disabled { opacity: .7; cursor: wait; }
 .story { border: 1px solid var(--primaryTint); border-radius: .75rem; background: var(--paper); padding: 1rem; margin-block: 1rem; }
 .story h2 { margin: 0; }
 .story h2 a { background: transparent; padding: 0; }
+
+table { width: 100%; border-collapse: collapse; background: var(--paper); }
+th, td { padding: .65rem; text-align: left; border-bottom: 1px solid var(--primaryTint); }

@@ -11,10 +11,11 @@ const api = process.env.EXPO_PUBLIC_API_URL;
 const csv = (value: string) => value.split(',').map((item) => item.trim()).filter(Boolean);
 const optional = (value: string) => value.trim() || undefined;
 
-export function MobileProfile({ accessToken, close }: { accessToken: string; close: () => void }) {
+export function MobileProfile({ accessToken, close, activatePush }: { accessToken: string; close: () => void; activatePush: () => Promise<string> }) {
   const [snapshot, setSnapshot] = useState<ProfileSnapshot>();
   const [step, setStep] = useState(1);
   const [error, setError] = useState('');
+  const [pushStatus, setPushStatus] = useState('');
   async function send(input?: unknown) {
     const response = await fetch(api + '/onboarding', {
       method: input === undefined ? 'GET' : 'PATCH',
@@ -32,13 +33,17 @@ export function MobileProfile({ accessToken, close }: { accessToken: string; clo
   async function save(data?: unknown) {
     setError('');
     try {
+      const push = step === 4 && typeof data === 'object' && data !== null && 'pushConsent' in data && data.pushConsent
+        ? activatePush().catch(() => 'No se pudo activar el envío de avisos.') : Promise.resolve('');
       const updated = await send({ step, data });
+      setPushStatus(await push);
       setSnapshot(updated);
       setStep(updated.onboardingStep > 4 ? 5 : step + 1);
     } catch { setError('No se pudo guardar. Revisa los datos o vuelve a iniciar sesión.'); }
   }
 
   return <ScrollView contentContainerStyle={styles.page} keyboardShouldPersistTaps="handled">
+    {!!pushStatus && <Text accessibilityLiveRegion="polite">{pushStatus}</Text>}
     {!!error && <Text accessibilityRole="alert" style={styles.error}>{error}</Text>}
     {snapshot && (step > 4 ? <>
       <Text accessibilityRole="header" style={styles.heading}>Tu perfil</Text>

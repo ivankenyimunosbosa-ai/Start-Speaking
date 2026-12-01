@@ -23,6 +23,16 @@ services:
     environment: &apiEnv
       DATABASE_URL: ${DATABASE_URL:?Define DATABASE_URL}
       JWT_SECRET: ${JWT_SECRET:?Define JWT_SECRET}
+      REDIS_URL: redis://redis:6379
+      NOTIFICATION_DAILY_CAP: ${NOTIFICATION_DAILY_CAP:-2}
+      NOTIFICATION_WINDOWS: ${NOTIFICATION_WINDOWS:-}
+      WEB_PUSH_SUBJECT: ${WEB_PUSH_SUBJECT:-}
+      WEB_PUSH_PUBLIC_KEY: ${WEB_PUSH_PUBLIC_KEY:-}
+      WEB_PUSH_PRIVATE_KEY: ${WEB_PUSH_PRIVATE_KEY:-}
+      WEB_PUSH_ALLOWED_HOSTS: ${WEB_PUSH_ALLOWED_HOSTS:-fcm.googleapis.com,updates.push.services.mozilla.com,web.push.apple.com,*.notify.windows.com}
+      EXPO_PUSH_ENABLED: ${EXPO_PUSH_ENABLED:-false}
+      EXPO_PUSH_ACCESS_TOKEN: ${EXPO_PUSH_ACCESS_TOKEN:-}
+      OPENAI_STT_TIMESTAMPS: ${OPENAI_STT_TIMESTAMPS:-false}
       PUBLIC_WEB_URL: https://${DOMAIN:?Define DOMAIN}
       SMTP_URL: ${SMTP_URL:-}
       SMTP_FROM: ${SMTP_FROM:-}
@@ -48,6 +58,19 @@ services:
     depends_on:
       migrate:
         condition: service_completed_successfully
+  worker:
+    build:
+      context: .
+      dockerfile: infra/Dockerfile
+      target: api
+    command: ["pnpm", "--filter", "@start/api", "worker"]
+    environment: *apiEnv
+    restart: unless-stopped
+    depends_on:
+      migrate:
+        condition: service_completed_successfully
+      redis:
+        condition: service_started
   web:
     build:
       context: .
