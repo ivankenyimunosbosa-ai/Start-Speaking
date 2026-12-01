@@ -29,3 +29,4 @@ export type CompanyRole = z.infer<typeof roleSchema>;
 export * from './onboarding';
 export type { ProfileSnapshot } from './profile';
 export * from './conversation';
+export * from './news';

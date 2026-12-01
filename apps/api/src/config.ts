@@ -14,6 +14,8 @@ const schema = z.object({
   OPENAI_TEXT_MODEL: z.string().optional(),
   OPENAI_TTS_MODEL: z.string().optional(),
   OPENAI_VOICE: z.string().optional(),
+  NEWS_ALLOWED_HOSTS: z.string().default(''),
+  NEWS_REFRESH_MINUTES: z.coerce.number().int().min(10).max(1440).default(60),
   TRANSCRIPT_RETENTION_DAYS: z.coerce.number().int().min(1).max(365).default(90),
   PORT: z.coerce.number().int().positive().default(4000),
 });

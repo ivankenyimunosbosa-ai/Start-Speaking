@@ -19,6 +19,7 @@ import { ConversationRoutes, Conversations } from './conversations';
 import { config } from './config';
 import { Database } from './database';
 import { Onboarding } from './onboarding';
+import { News, NewsRoutes } from './news';
 import { TranscriptRetention } from './transcript-retention';
 
 const logger = pino();
@@ -125,8 +126,8 @@ class Routes {
 
 @Module({
   imports: [ThrottlerModule.forRoot([{ ttl: 60_000, limit: 30 }])],
-  controllers: [Routes, ConversationRoutes],
-  providers: [Auth, Database, Onboarding, Conversations, OpenAiProvider, TranscriptRetention, { provide: APP_GUARD, useClass: ThrottlerGuard }],
+  controllers: [Routes, ConversationRoutes, NewsRoutes],
+  providers: [Auth, Database, Onboarding, Conversations, OpenAiProvider, TranscriptRetention, News, { provide: APP_GUARD, useClass: ThrottlerGuard }],
 })
 class AppModule {}
 

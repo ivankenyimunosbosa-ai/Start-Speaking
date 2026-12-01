@@ -1,6 +1,7 @@
 import 'dotenv/config';
 import { PrismaClient } from '@prisma/client';
 import { hash } from 'argon2';
+import { seedNews } from './news-seed';
 
 const db = new PrismaClient();
 async function seed() {
@@ -9,6 +10,7 @@ async function seed() {
   if (process.env.NODE_ENV === 'production' || !password || password.length < 12 || !totpSecret) {
     throw new Error('Set DEMO_PASSWORD and DEMO_TOTP_SECRET in a development environment.');
   }
+  await seedNews(db);
   const companyId = '93e601bf-424f-4f66-87e7-e681a3185847';
   const company = await db.company.upsert({ where: { id: companyId }, update: {}, create: {
     id: companyId, name: 'Empresa de demostración', domains: [],

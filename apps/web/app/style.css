@@ -18,3 +18,7 @@ label.check { min-height: var(--touch); display: flex; align-items: center; gap:
 .check input { min-height: auto; width: 1.125rem; height: 1.125rem; }
 fieldset { border: 1px solid var(--muted); border-radius: .35rem; }
 button:disabled { opacity: .7; cursor: wait; }
+
+.story { border: 1px solid var(--primaryTint); border-radius: .75rem; background: var(--paper); padding: 1rem; margin-block: 1rem; }
+.story h2 { margin: 0; }
+.story h2 a { background: transparent; padding: 0; }
