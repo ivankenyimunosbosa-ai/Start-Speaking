@@ -3349,7 +3349,7 @@ packages:
     engines: {node: '>= 4'}
 
   image-size@2.0.3:
-    resolution: {integrity: sha512-9BJAtVCBth+76NwqnEfWr3PiRnYhbquk6K/USuQ1GQajz5NgLzO7LuftgkBf+CCH6j28hjMbIYQ==}
+    resolution: {integrity: sha512-9BJAtVCBth+76NwqnEfWr3PiRnYhbquk6K/USuQ1GQajz5NgLzO7tNsnoNjHfO7LuftgkBf+CCH6j28hjMbIYQ==}
     engines: {node: '>=18'}
     hasBin: true
 
