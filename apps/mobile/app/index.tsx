@@ -4,6 +4,8 @@ import * as SecureStore from 'expo-secure-store';
 import { identitySchema } from '@start/types';
 import { messages, tokens } from '@start/ui';
 
+import { MobileProfile } from '../src/profile';
+
 const t = messages['es-ES'];
 const api = process.env.EXPO_PUBLIC_API_URL;
 const key = 'refreshToken';
@@ -13,22 +15,24 @@ async function session(action: string, body: object) {
     method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body),
   });
   if (!response.ok) throw new Error('Authentication failed');
-  if (response.status === 204) return '';
+  if (response.status === 204) return null;
   const tokens = await response.json() as { accessToken: string; refreshToken: string };
   await SecureStore.setItemAsync(key, tokens.refreshToken);
   const me = await fetch(api + '/me', { headers: { Authorization: 'Bearer ' + tokens.accessToken } });
-  return identitySchema.parse(await me.json()).name;
+  return { name: identitySchema.parse(await me.json()).name, accessToken: tokens.accessToken };
 }
 
 export default function Employee() {
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
-  const [name, setName] = useState('');
+  const [user, setUser] = useState<{ name: string; accessToken: string } | null>(null);
+  const [profile, setProfile] = useState(false);
+  const name = user?.name ?? '';
   const [error, setError] = useState('');
   const [busy, setBusy] = useState(true);
   useEffect(() => {
     void SecureStore.getItemAsync(key)
-      .then(async (refreshToken) => { if (refreshToken) setName(await session('refresh', { refreshToken })); })
+      .then(async (refreshToken) => { if (refreshToken) setUser(await session('refresh', { refreshToken })); })
       .catch(() => setError(t.unavailable)).finally(() => setBusy(false));
   }, []);
   const submit = async () => {
@@ -39,14 +43,15 @@ export default function Employee() {
         const refreshToken = await SecureStore.getItemAsync(key);
         if (refreshToken) await session('logout', { refreshToken });
         await SecureStore.deleteItemAsync(key);
-        setName('');
+        setUser(null);
       } else {
-        setName(await session('login', { email, password }));
+        setUser(await session('login', { email, password }));
         setPassword('');
       }
     } catch { setError(t.invalid); }
     finally { setBusy(false); }
   };
+  if (profile && user) return <MobileProfile accessToken={user.accessToken} close={() => setProfile(false)} />;
   return <View style={styles.page}>
     <Text accessibilityRole="header" style={styles.heading}>{name ? t.welcome + ', ' + name : t.employee}</Text>
     {!name && <>
@@ -55,6 +60,7 @@ export default function Employee() {
       <Text>{t.password}</Text>
       <TextInput style={styles.input} accessibilityLabel={t.password} secureTextEntry value={password} onChangeText={setPassword} />
     </>}
+    {!!name && <Pressable style={styles.button} accessibilityRole="button" onPress={() => setProfile(true)}><Text style={styles.buttonText}>Configurar mi perfil</Text></Pressable>}
     {!!error && <Text accessibilityRole="alert" style={styles.error}>{error}</Text>}
     <Pressable style={styles.button} accessibilityRole="button" onPress={submit} disabled={busy}>
       <Text style={styles.buttonText}>{name ? t.logout : t.login}</Text>

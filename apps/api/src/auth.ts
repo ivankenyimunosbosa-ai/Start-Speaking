@@ -77,11 +77,30 @@ export class Auth {
       throw new UnauthorizedException();
     }
     await this.secondFactor(link.user, totp);
-    const { count } = await this.db.magicLink.updateMany({
-      where: { tokenHash, usedAt: null, expiresAt: { gt: new Date() } },
-      data: { usedAt: new Date() },
+    await this.db.$transaction(async (db) => {
+      const now = new Date();
+      const { count } = await db.magicLink.updateMany({
+        where: { tokenHash, usedAt: null, expiresAt: { gt: now } },
+        data: { usedAt: now },
+      });
+      if (!count) throw new UnauthorizedException();
+      const verified = await db.user.updateMany({
+        where: { id: link.userId, emailVerifiedAt: null },
+        data: { emailVerifiedAt: now, ...(link.user.superAdmin ? {} : { passwordHash: null }) },
+      });
+      if (verified.count && !link.user.superAdmin) {
+        await db.authSession.updateMany({ where: { userId: link.userId, revokedAt: null }, data: { revokedAt: now } });
+        const domain = link.user.email.split('@').at(-1);
+        if (!domain) return;
+        const companies = await db.company.findMany({ where: { active: true, domains: { has: domain } }, take: 2 });
+        if (companies.length !== 1) return;
+        const companyId = companies[0].id;
+        await db.membership.upsert({
+          where: { userId_companyId: { userId: link.userId, companyId } }, update: {},
+          create: { userId: link.userId, companyId, roles: ['EMPLOYEE'] },
+        });
+      }
     });
-    if (!count) throw new UnauthorizedException();
     return this.newSession(link.user.id);
   }
 

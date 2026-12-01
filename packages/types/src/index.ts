@@ -25,3 +25,6 @@ export const identitySchema = z.object({
 });
 export type Identity = z.infer<typeof identitySchema>;
 export type CompanyRole = z.infer<typeof roleSchema>;
+
+export * from './onboarding';
+export type { ProfileSnapshot } from './profile';

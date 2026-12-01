@@ -40,6 +40,9 @@ model User {
   email         String          @unique
   name          String
   passwordHash  String?
+  emailVerifiedAt DateTime?
+  onboardingStep Int @default(1)
+  companyRequests CompanyRequest[]
   locale        String          @default("es-ES")
   timezone      String          @default("Europe/Madrid")
   superAdmin    Boolean         @default(false)
@@ -148,4 +151,23 @@ model AuditLog {
   createdAt   DateTime @default(now())
 
   @@index([companyId, createdAt])
+}
+
+enum RequestStatus {
+  PENDING
+  APPROVED
+  REJECTED
+}
+
+model CompanyRequest {
+  id         String        @id @default(uuid()) @db.Uuid
+  userId     String        @db.Uuid
+  name       String
+  status     RequestStatus @default(PENDING)
+  createdAt  DateTime      @default(now())
+  reviewedAt DateTime?
+  user       User          @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([status, createdAt])
+  @@index([userId])
 }
