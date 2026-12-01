@@ -1,0 +1,31 @@
+import Link from 'next/link';
+import { cookies } from 'next/headers';
+import { messages } from '@start/ui';
+import { identity, login, logout, refresh, type Portal } from './session';
+
+const t = messages['es-ES'];
+const titles = { app: t.employee, empresa: t.company, admin: t.admin };
+const portalText = { back: 'Elegir otra entrada', expired: 'Continuar sesión', denied: 'Tu cuenta no tiene acceso a esta entrada.' };
+export async function PortalView({ portal, error }: { portal: Portal; error?: string }) {
+  const user = await identity().catch(() => null);
+  const hasRefresh = (await cookies()).has('refresh');
+  const permitted = portal === 'app' || (portal === 'admin' ? user?.superAdmin :
+    user?.memberships.some(({ roles }) => roles.includes('COMPANY_ADMIN')));
+  return <main>
+    <h1>{titles[portal]}</h1>
+    {error && <p role="alert">{error === 'service' ? t.unavailable : t.invalid}</p>}
+    {user ? <>
+      <p>{permitted ? t.welcome + ', ' + user.name : portalText.denied}</p>
+      <form action={logout.bind(null, portal)}><button>{t.logout}</button></form>
+    </> : <>
+      {hasRefresh && <form action={refresh.bind(null, portal)}><button>{portalText.expired}</button></form>}
+      <form action={login.bind(null, portal)}>
+        <label>{t.email}<input name="email" type="email" autoComplete="email" required /></label>
+        <label>{t.password}<input name="password" type="password" autoComplete="current-password" required minLength={12} /></label>
+        {portal === 'admin' && <label>{t.totp}<input name="totp" inputMode="numeric" autoComplete="one-time-code" pattern="[0-9]{6}" required /></label>}
+        <button>{t.login}</button>
+      </form>
+    <p><Link href="/enlace">Acceder con un enlace</Link> {portal === 'app' && <Link href="/registro">Crear cuenta</Link>}</p></>}
+    <p><Link href="/">{portalText.back}</Link></p>
+  </main>;
+}

@@ -1,1 +1,21 @@
 # Start-Speaking
+
+Repositorio de la aplicación de inglés hablado para ingenieros. La primera fase incluye la base del monorepo y acceso de empleado, empresa y administración.
+
+## Desarrollo local
+
+Necesitas Node.js 24, pnpm 11.25.0 y Docker con Compose.
+
+1. Ejecuta `pnpm install --frozen-lockfile` y `docker compose -f docker-compose.dev.yml up -d --wait`.
+2. Copia `.env.example` a `apps/api/.env`. Genera `JWT_SECRET` con `node -e "console.log(require('node:crypto').randomBytes(32).toString('hex'))"` y elige `DEMO_PASSWORD` y `DEMO_TOTP_SECRET` para la demo.
+3. Ejecuta `pnpm db:migrate` y `pnpm db:seed`.
+4. Para usar HTTP local, crea `apps/web/.env.local` con `SECURE_COOKIES=false`. Ejecuta `pnpm build`. En dos terminales, ejecuta `pnpm --filter @start/api start` y `pnpm --filter @start/web dev`.
+5. Abre http://localhost:3000. Las cuentas de ejemplo son `empleado1@example.test`, `empresa@example.test` y `admin@example.test`. Administración también requiere el código de un autenticador TOTP con el secreto de la demo.
+
+Para móvil, define `EXPO_PUBLIC_API_URL` en `apps/mobile/.env` con la dirección de la API accesible desde el dispositivo y ejecuta `pnpm --filter @start/mobile dev`. Usa un emulador o un cliente Expo compatible con la versión del proyecto.
+
+## Verificación
+
+Ejecuta `pnpm lint`, `pnpm typecheck`, `pnpm test` y `pnpm build`. Para Playwright, instala Chromium con `pnpm --filter @start/web exec playwright install chromium` y ejecuta `pnpm --filter @start/web test:e2e`.
+
+Consulta [la arquitectura](docs/ARCHITECTURE.md) y [el despliegue](docs/DEPLOY.md).
