@@ -1,0 +1,151 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+enum CompanyRole {
+  COMPANY_ADMIN
+  EMPLOYEE
+}
+
+model Company {
+  id          String         @id @default(uuid()) @db.Uuid
+  name        String
+  domains     String[]
+  active      Boolean        @default(true)
+  createdAt   DateTime       @default(now())
+  teams       Team[]
+  memberships Membership[]
+  invites     Invite[]
+}
+
+model Team {
+  id          String       @id @default(uuid()) @db.Uuid
+  companyId   String       @db.Uuid
+  name        String
+  company     Company      @relation(fields: [companyId], references: [id], onDelete: Cascade)
+  memberships Membership[]
+  invites     Invite[]
+
+  @@unique([id, companyId])
+  @@unique([companyId, name])
+}
+
+model User {
+  id            String          @id @default(uuid()) @db.Uuid
+  email         String          @unique
+  name          String
+  passwordHash  String?
+  locale        String          @default("es-ES")
+  timezone      String          @default("Europe/Madrid")
+  superAdmin    Boolean         @default(false)
+  totpSecret    String?
+  lastTotpStep  BigInt?
+  disabled      Boolean         @default(false)
+  memberships   Membership[]
+  sessions      AuthSession[]
+  magicLinks    MagicLink[]
+  profile       EmployeeProfile?
+  schedule      Schedule?
+  activity      ActivityEvent[]
+  createdAt     DateTime        @default(now())
+}
+
+model Membership {
+  userId         String      @db.Uuid
+  companyId      String      @db.Uuid
+  teamId         String?     @db.Uuid
+  roles          CompanyRole[]
+  alias          String?
+  rankingOptIn   Boolean     @default(false)
+  user           User        @relation(fields: [userId], references: [id], onDelete: Cascade)
+  company        Company     @relation(fields: [companyId], references: [id], onDelete: Cascade)
+  team           Team?       @relation(fields: [teamId, companyId], references: [id, companyId], onDelete: Restrict)
+
+  @@id([userId, companyId])
+  @@index([companyId, teamId])
+}
+
+model Invite {
+  id          String      @id @default(uuid()) @db.Uuid
+  companyId   String      @db.Uuid
+  teamId      String?     @db.Uuid
+  email       String?
+  tokenHash   String      @unique
+  roles       CompanyRole[]
+  expiresAt   DateTime
+  consumedAt  DateTime?
+  company     Company     @relation(fields: [companyId], references: [id], onDelete: Cascade)
+  team        Team?       @relation(fields: [teamId, companyId], references: [id, companyId], onDelete: Restrict)
+}
+
+model AuthSession {
+  id          String    @id @default(uuid()) @db.Uuid
+  userId      String    @db.Uuid
+  refreshHash String    @unique
+  expiresAt   DateTime
+  revokedAt   DateTime?
+  user        User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId])
+}
+
+model MagicLink {
+  tokenHash String    @id
+  userId    String    @db.Uuid
+  expiresAt DateTime
+  usedAt    DateTime?
+  user      User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId])
+}
+
+model EmployeeProfile {
+  userId     String   @id @db.Uuid
+  jobTitle   String?
+  specialty  String?
+  sector     String?
+  selfLevel  String?
+  estimatedLevel String?
+  technicalInterests String[]
+  everydayInterests String[]
+  goals      String[]
+  user       User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+}
+
+model Schedule {
+  userId      String  @id @db.Uuid
+  timezone    String
+  days        Int[]
+  slots       String[]
+  minutes     Int     @default(10)
+  pushConsent Boolean @default(false)
+  user        User    @relation(fields: [userId], references: [id], onDelete: Cascade)
+}
+
+model ActivityEvent {
+  id         String   @id @default(uuid()) @db.Uuid
+  userId     String   @db.Uuid
+  companyId  String?  @db.Uuid
+  kind       String
+  quantity   Int
+  occurredAt DateTime @default(now())
+  user       User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([companyId, occurredAt])
+}
+
+model AuditLog {
+  id          String   @id @default(uuid()) @db.Uuid
+  actorId     String   @db.Uuid
+  companyId   String?  @db.Uuid
+  action      String
+  targetId    String?
+  createdAt   DateTime @default(now())
+
+  @@index([companyId, createdAt])
+}

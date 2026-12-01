@@ -1,0 +1,66 @@
+services:
+  postgres:
+    image: postgres:17-alpine
+    environment:
+      POSTGRES_USER: speaking
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?Define POSTGRES_PASSWORD}
+      POSTGRES_DB: speaking
+    volumes:
+      - postgres:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U speaking -d speaking"]
+      interval: 5s
+      timeout: 3s
+      retries: 20
+  redis:
+    image: redis:7-alpine
+  migrate:
+    build:
+      context: .
+      dockerfile: infra/Dockerfile
+      target: api
+    command: ["pnpm", "db:migrate"]
+    environment: &apiEnv
+      DATABASE_URL: ${DATABASE_URL:?Define DATABASE_URL}
+      JWT_SECRET: ${JWT_SECRET:?Define JWT_SECRET}
+      PUBLIC_WEB_URL: https://${DOMAIN:?Define DOMAIN}
+      SMTP_URL: ${SMTP_URL:-}
+      SMTP_FROM: ${SMTP_FROM:-}
+    depends_on:
+      postgres:
+        condition: service_healthy
+  api:
+    build:
+      context: .
+      dockerfile: infra/Dockerfile
+      target: api
+    environment: *apiEnv
+    restart: unless-stopped
+    depends_on:
+      migrate:
+        condition: service_completed_successfully
+  web:
+    build:
+      context: .
+      dockerfile: infra/Dockerfile
+      target: web
+    environment:
+      INTERNAL_API_URL: http://api:4000
+      APP_NAME: ${APP_NAME:-}
+    restart: unless-stopped
+  proxy:
+    image: caddy:2-alpine
+    environment:
+      DOMAIN: ${DOMAIN:?Define DOMAIN}
+    ports:
+      - "80:80"
+      - "443:443"
+    volumes:
+      - ./infra/Caddyfile:/etc/caddy/Caddyfile:ro
+      - caddy-data:/data
+      - caddy-config:/config
+    restart: unless-stopped
+volumes:
+  postgres:
+  caddy-data:
+  caddy-config:
