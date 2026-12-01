@@ -23,3 +23,7 @@ Consulta [la arquitectura](docs/ARCHITECTURE.md) y [el despliegue](docs/DEPLOY.m
 ## Práctica por voz
 
 Configura las variables OPENAI de `.env.example` en la API con los modelos y una voz disponibles para tu cuenta. En «Hablar», el navegador intenta Realtime y pasa a grabación por turnos si falla. La app móvil usa grabaciones por turnos. El micrófono web requiere HTTPS o localhost.
+
+## Noticias de ingeniería
+
+El seed incluye tres noticias ficticias, con sus fuentes desactivadas y marcadas como ejemplos. Define NEWS_ALLOWED_HOSTS con los nombres de dominio HTTPS de tus fuentes autorizadas. En Administración, añade una fuente RSS o JSON y prueba la ingesta. El formato JSON acepta una lista o un campo items con elementos que incluyen title, link, description y publishedAt.

@@ -14,11 +14,11 @@ type Request = <T>(path: string, method?: 'GET' | 'POST', data?: unknown) => Pro
 const sample = { ENGINEER: 'Give an update in a project meeting', EVERYDAY: 'Talk about plans for the weekend' };
 const unavailable = 'No se pudo completar la práctica. Comprueba el micrófono y vuelve a intentarlo.';
 
-export function MobileVoice({ request, close }: { request: Request; close: () => void }) {
+export function MobileVoice({ request, close, suggestedTopic }: { request: Request; close: () => void; suggestedTopic?: string }) {
   const recorder = useAudioRecorder(RecordingPresets.HIGH_QUALITY);
   const player = useAudioPlayer();
   const [mode, setMode] = useState<SessionStart['mode']>('ENGINEER');
-  const [topic, setTopic] = useState(sample.ENGINEER);
+  const [topic, setTopic] = useState(suggestedTopic?.slice(0, 140) ?? sample.ENGINEER);
   const [minutes, setMinutes] = useState(5);
   const [consent, setConsent] = useState(false);
   const [session, setSession] = useState<Session>();
@@ -75,7 +75,7 @@ export function MobileVoice({ request, close }: { request: Request; close: () =>
     try {
       const permission = await AudioModule.requestRecordingPermissionsAsync();
       if (!permission.granted) { setError('Permite el acceso al micrófono en los ajustes del dispositivo.'); return; }
-      const active = await request<Session>('/conversations', 'POST', { mode, topic, minutes, consent, origin: 'HOME' });
+      const active = await request<Session>('/conversations', 'POST', { mode, topic, minutes, consent, origin: suggestedTopic ? 'NEWS' : 'HOME' });
       setTurns([]);
       setLanguage('en');
       setPaused(false);

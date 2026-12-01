@@ -30,6 +30,7 @@ model Team {
   company     Company      @relation(fields: [companyId], references: [id], onDelete: Cascade)
   memberships Membership[]
   invites     Invite[]
+  newsShares  NewsShare[]
 
   @@unique([id, companyId])
   @@unique([companyId, name])
@@ -58,6 +59,7 @@ model User {
   conversations ConversationSession[]
   terms UserTerm[]
   privateVocabulary Term[]
+  newsInteractions NewsInteraction[]
   createdAt     DateTime        @default(now())
 }
 
@@ -260,4 +262,66 @@ model UserTerm {
 
   @@id([userId, termId])
   @@index([userId, nextReview])
+}
+
+enum NewsSourceKind {
+  RSS
+  JSON
+}
+
+model NewsSource {
+  id          String         @id @default(uuid()) @db.Uuid
+  name        String
+  url         String         @unique
+  kind        NewsSourceKind
+  example     Boolean        @default(false)
+  enabled     Boolean        @default(false)
+  lastChecked DateTime?
+  lastError   String?
+  articles    NewsArticle[]
+}
+
+model NewsArticle {
+  id           String            @id @default(uuid()) @db.Uuid
+  sourceId     String            @db.Uuid
+  url          String            @unique
+  publishedAt  DateTime
+  adaptation   Json
+  source       NewsSource        @relation(fields: [sourceId], references: [id], onDelete: Cascade)
+  interactions NewsInteraction[]
+  shares       NewsShare[]
+  audio        NewsAudio[]
+
+  @@index([publishedAt])
+}
+
+model NewsInteraction {
+  userId    String      @db.Uuid
+  articleId String      @db.Uuid
+  kind      String
+  createdAt DateTime    @default(now())
+  user      User        @relation(fields: [userId], references: [id], onDelete: Cascade)
+  article   NewsArticle @relation(fields: [articleId], references: [id], onDelete: Cascade)
+
+  @@id([userId, articleId, kind])
+}
+
+model NewsShare {
+  articleId String      @db.Uuid
+  teamId    String      @db.Uuid
+  sharedAt  DateTime    @default(now())
+  article   NewsArticle @relation(fields: [articleId], references: [id], onDelete: Cascade)
+  team      Team        @relation(fields: [teamId], references: [id], onDelete: Cascade)
+
+  @@id([articleId, teamId])
+}
+
+model NewsAudio {
+  articleId   String      @db.Uuid
+  level       String
+  contentType String
+  bytes       Bytes
+  article     NewsArticle @relation(fields: [articleId], references: [id], onDelete: Cascade)
+
+  @@id([articleId, level])
 }
