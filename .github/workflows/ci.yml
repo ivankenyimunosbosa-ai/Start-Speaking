@@ -51,6 +51,6 @@ jobs:
           timeout 12s node apps/api/dist/src/worker.js > /tmp/start-speaking-worker.log 2>&1 || status=$?
           cat /tmp/start-speaking-worker.log
           test "$status" -eq 124
-          rg -q "Worker schedules registered" /tmp/start-speaking-worker.log
+          grep -Fq "Worker schedules registered" /tmp/start-speaking-worker.log
       - run: pnpm --filter @start/web exec playwright install --with-deps chromium
       - run: pnpm --filter @start/web test:e2e
