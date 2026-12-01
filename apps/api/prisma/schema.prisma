@@ -22,6 +22,7 @@ model Company {
   teams       Team[]
   points      PointsLedger[]
   snapshots   LeaderboardSnapshot[]
+  activityMetrics CompanyActivity[]
   memberships Membership[]
   invites     Invite[]
 }
@@ -68,6 +69,7 @@ model User {
   points PointsLedger[]
   devices DeviceToken[]
   notifications ScheduledNotification[]
+  companyMetrics CompanyActivity[]
   createdAt     DateTime        @default(now())
 }
 
@@ -151,6 +153,7 @@ model ActivityEvent {
   quantity   Int
   sourceKey  String?
   points     PointsLedger[]
+  companyMetrics CompanyActivity[]
   occurredAt DateTime @default(now())
   user       User     @relation(fields: [userId], references: [id], onDelete: Cascade)
 
@@ -468,4 +471,20 @@ model DeviceToken {
   user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
 
   @@index([userId])
+}
+
+model CompanyActivity {
+  eventId    String        @db.Uuid
+  companyId  String        @db.Uuid
+  userId     String        @db.Uuid
+  kind       String
+  quantity   Int
+  occurredAt DateTime
+  event      ActivityEvent @relation(fields: [eventId], references: [id], onDelete: Cascade)
+  company    Company       @relation(fields: [companyId], references: [id], onDelete: Cascade)
+  user       User          @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@id([eventId, companyId])
+  @@index([companyId, occurredAt])
+  @@index([companyId, userId, occurredAt])
 }

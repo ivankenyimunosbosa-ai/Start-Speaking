@@ -4,6 +4,7 @@ import { hash } from 'argon2';
 import { seedNews } from './news-seed';
 import { recordActivity } from '../src/points';
 import { exampleRules } from '../src/points-rules';
+import { recordCompanyMetric } from '../src/company-metrics';
 
 const db = new PrismaClient();
 async function seed() {
@@ -39,6 +40,9 @@ async function seed() {
         roles: employee ? ['EMPLOYEE'] : ['COMPANY_ADMIN'], alias: employee ? name : null, rankingOptIn: employee },
     });
     if (employee) {
+      await db.$transaction((transaction) => recordCompanyMetric(transaction, {
+        userId: user.id, kind: 'SESSION_SECONDS', quantity: (index + 4) * 60, sourceKey: 'example-seconds-' + index,
+      }));
       await db.$transaction((transaction) => recordActivity(transaction, {
         userId: user.id, kind: 'PRACTICE_MINUTE', quantity: index + 4, sourceKey: 'example-practice-' + index,
       }));

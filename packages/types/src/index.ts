@@ -32,3 +32,4 @@ export * from './conversation';
 export * from './news';
 export * from './quiz';
 export * from './engagement';
+export * from './company';

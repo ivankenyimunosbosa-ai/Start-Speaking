@@ -25,3 +25,14 @@ button:disabled { opacity: .7; cursor: wait; }
 
 table { width: 100%; border-collapse: collapse; background: var(--paper); }
 th, td { padding: .65rem; text-align: left; border-bottom: 1px solid var(--primaryTint); }
+
+main.wide { width: min(100% - 2rem, 72rem); }
+.table-scroll { overflow-x: auto; }
+.metrics { display: grid; grid-template-columns: repeat(auto-fit, minmax(10rem, 1fr)); gap: .75rem; }
+.metrics div { padding: .8rem; background: var(--paper); border: 1px solid var(--primaryTint); border-radius: .6rem; }
+.metrics dt { color: var(--muted); }
+.metrics dd { margin: .25rem 0 0; font: 700 1.65rem var(--heading-font); }
+.chart { list-style: none; padding: 0; }
+.chart li { display: grid; grid-template-columns: 6rem 1fr 6rem; align-items: center; gap: .5rem; }
+.chart meter { width: 100%; accent-color: var(--primary); }
+section { margin-block: 1.25rem; }
