@@ -11,7 +11,7 @@ import { Push, validPushEndpoint } from './push';
 import { Rankings } from './rankings';
 
 type Kind = typeof notificationKinds[number];
-const examples: Record<Kind, { title: string; body: string; link: string }> = {
+export const examples: Record<Kind, { title: string; body: string; link: string }> = {
   PLAN: { title: 'Tu práctica de hoy', body: 'Tienes {minutes} min para practicar inglés.', link: '/hablar?origen=aviso' },
   NEWS: { title: 'Noticia de ingeniería', body: 'Lee y escucha el resumen de hoy.', link: '/noticias' },
   STREAK: { title: 'Mantén tu racha', body: 'Una práctica breve cuenta para tu racha de {streak} días.', link: '/hablar?origen=aviso' },
@@ -57,6 +57,7 @@ export class Notifications {
 
   async cycle(now = new Date()) {
     const moved = await this.ranking.snapshots(now);
+    const policy = await this.db.notificationPolicy.findUnique({ where: { id: 'active' } });
     const schedules = await this.db.schedule.findMany({ where: {
       pushConsent: true, user: { disabled: false, devices: { some: {} } },
     }, include: { user: { select: { devices: true } } } });
@@ -71,7 +72,7 @@ export class Notifications {
         this.db.notificationTemplate.findMany(),
       ]);
       if (!canNotify({ alreadySent: previous.filter(({ state }) => ['SENT', 'QUEUED'].includes(state)).length,
-        cap: config.NOTIFICATION_DAILY_CAP, practicedToday: plan.practicedToday,
+        cap: policy?.dailyCap ?? config.NOTIFICATION_DAILY_CAP, practicedToday: plan.practicedToday,
         alreadyInSlot: previous.some((item) => item.slot === slot) })) continue;
       const configured = new Map(templates.map((item) => [item.kind, item]));
       const unopened = previous.find(({ state, openedAt }) => state === 'SENT' && !openedAt);

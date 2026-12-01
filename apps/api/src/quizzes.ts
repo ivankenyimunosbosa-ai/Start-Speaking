@@ -102,7 +102,7 @@ export class Quizzes {
       return { index, kind: kinds[index % kinds.length], word: term.word, translation: term.translation, area: term.area };
     });
     const ai = config.OPENAI_API_KEY && config.OPENAI_TEXT_MODEL
-      ? await this.ai.buildQuiz(requests, level).catch(() => []) : [];
+      ? await this.ai.buildQuiz(requests, level, userId).catch(() => []) : [];
     const drafts = requests.map((request, index) => {
       const created = ai.find((item) => item.index === index && item.kind === request.kind && new Set(item.options).size === 4);
       const offlineKind = request.kind === 'LISTEN' && !config.OPENAI_TTS_MODEL ? 'MEANING' : request.kind;
@@ -185,7 +185,7 @@ export class Quizzes {
     const question = await this.db.quizQuestion.findFirst({ where: { id: questionId, quizId: id, quiz: { userId }, kind: 'LISTEN' },
       include: { term: true } });
     if (!question) throw new NotFoundException();
-    return this.ai.speak(question.term.word, true);
+    return this.ai.speak(question.term.word, true, userId);
   }
 }
 

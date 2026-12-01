@@ -5,6 +5,7 @@ import type { Identity, OnboardingUpdate } from '@start/types';
 import { requireCompany, requirePlatformAdmin } from './access';
 import { config } from './config';
 import { Database } from './database';
+import { assertSeat } from './company-seats';
 
 const hash = (token: string) => createHash('sha256').update(token).digest('hex');
 
@@ -57,6 +58,7 @@ export class Onboarding {
       if (!invite?.company.active || invite.consumedAt || invite.expiresAt <= now) throw new NotFoundException();
       const user = await db.user.findUniqueOrThrow({ where: { id: userId } });
       if (invite.email && (invite.email !== user.email || !user.emailVerifiedAt)) throw new ForbiddenException();
+      if (invite.roles.includes('EMPLOYEE')) await assertSeat(db, invite.companyId, userId);
       const claimed = await db.invite.updateMany({
         where: { id: invite.id, consumedAt: null, expiresAt: { gt: now } }, data: { consumedAt: now },
       });

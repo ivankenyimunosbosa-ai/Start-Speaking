@@ -93,7 +93,7 @@ export class Conversations {
     if (!file || !/^audio\/(ogg|webm|mp4|mpeg|wav|x-wav|m4a|x-m4a)(;|$)/i.test(file.mimetype)) {
       throw new BadRequestException();
     }
-    const { text, seconds } = await this.provider.transcribe(file);
+    const { text, seconds } = await this.provider.transcribe(file, userId);
     if (!text) throw new BadRequestException('No speech was transcribed');
     const language = detectLanguage(text, preferred);
     const turn = { role: 'user' as const, text, language };
@@ -101,8 +101,8 @@ export class Conversations {
     const prompt = await this.prompt(session);
     const reply = (await this.provider.reply(prompt + (language === 'es'
       ? '\nReply in Spanish for this turn and guide the learner back to English.'
-      : '\nReply in English for this turn.'), [...previous, turn])).trim().slice(0, 1500);
-    const audio = await this.provider.speak(reply);
+      : '\nReply in English for this turn.'), [...previous, turn], userId)).trim().slice(0, 1500);
+    const audio = await this.provider.speak(reply, false, userId);
     const assistant = { role: 'assistant' as const, text: reply, language };
     await this.db.$transaction(async (db) => {
       const accepted = await db.conversationSession.updateMany({ where: { id, userId, status: 'ACTIVE' },
@@ -122,7 +122,7 @@ export class Conversations {
     this.checkActive(session);
     const last = (await this.turns(id, 8)).reverse().find(({ role }) => role === 'assistant');
     if (!last) throw new NotFoundException();
-    return this.provider.speak(last.text, true);
+    return this.provider.speak(last.text, true, userId);
   }
 
   async finish(userId: string, id: string, incoming: ConversationTurn[]) {
@@ -138,7 +138,7 @@ export class Conversations {
     try {
       const stored = await this.turns(id);
       const turns = [...stored, ...incoming].slice(-60);
-      const details = await this.provider.feedback(turns);
+      const details = await this.provider.feedback(turns, userId);
       const elapsedSeconds = Math.max(0, Math.min(session.minutes * 60, Math.round((now.getTime() - session.startedAt.getTime()) / 1000)));
       const switches = incoming.filter((item, index) => item.role === 'user' && item.language === 'es'
         && incoming[index - 1]?.language !== 'es').length;

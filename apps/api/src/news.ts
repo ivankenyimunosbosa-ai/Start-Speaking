@@ -176,7 +176,7 @@ export class News {
     const cache = await this.db.newsAudio.findUnique({ where: { articleId_level: { articleId: id, level } } });
     if (cache) return { audio: Buffer.from(cache.bytes).toString('base64'), contentType: cache.contentType };
     const adaptation = articleAdaptation.parse(article.adaptation);
-    const result = await this.ai.speak(level === 'B1' ? adaptation.b1.summary : adaptation.b2.summary);
+    const result = await this.ai.speak(level === 'B1' ? adaptation.b1.summary : adaptation.b2.summary, false, userId);
     await this.db.newsAudio.upsert({ where: { articleId_level: { articleId: id, level } },
       update: {}, create: { articleId: id, level, bytes: Buffer.from(result.audio, 'base64'), contentType: result.contentType } });
     return result;
