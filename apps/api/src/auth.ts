@@ -8,6 +8,7 @@ import nodemailer from 'nodemailer';
 import { authenticator } from 'otplib';
 import { config } from './config';
 import { Database } from './database';
+import { assertSeat } from './company-seats';
 
 const issuer = 'start-speaking-api';
 const audience = 'start-speaking-clients';
@@ -95,6 +96,11 @@ export class Auth {
         const companies = await db.company.findMany({ where: { active: true, domains: { has: domain } }, take: 2 });
         if (companies.length !== 1) return;
         const companyId = companies[0].id;
+        try { await assertSeat(db, companyId, link.userId); }
+        catch (error) {
+          if (error instanceof ConflictException) return;
+          throw error;
+        }
         await db.membership.upsert({
           where: { userId_companyId: { userId: link.userId, companyId } }, update: {},
           create: { userId: link.userId, companyId, roles: ['EMPLOYEE'] },

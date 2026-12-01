@@ -10,7 +10,8 @@
     "test": "prisma generate && vitest run",
     "db:migrate": "prisma migrate deploy",
     "db:seed": "prisma generate && tsx prisma/seed.ts",
-    "worker": "node dist/src/worker.js"
+    "worker": "node dist/src/worker.js",
+    "admin:provision": "node dist/prisma/provision-admin.js"
   },
   "dependencies": {
     "@start/types": "workspace:*",

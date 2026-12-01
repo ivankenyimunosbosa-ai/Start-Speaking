@@ -16,6 +16,7 @@ model Company {
   id          String         @id @default(uuid()) @db.Uuid
   name        String
   domains     String[]
+  licenseLimit Int?
   timezone    String @default("Europe/Madrid")
   active      Boolean        @default(true)
   createdAt   DateTime       @default(now())
@@ -69,6 +70,7 @@ model User {
   points PointsLedger[]
   devices DeviceToken[]
   notifications ScheduledNotification[]
+  aiUsage AiUsage[]
   companyMetrics CompanyActivity[]
   createdAt     DateTime        @default(now())
 }
@@ -487,4 +489,22 @@ model CompanyActivity {
   @@id([eventId, companyId])
   @@index([companyId, occurredAt])
   @@index([companyId, userId, occurredAt])
+}
+
+model AiUsage {
+  id         String   @id @default(uuid()) @db.Uuid
+  userId     String?  @db.Uuid
+  operation  String
+  quantity   Float
+  occurredAt DateTime @default(now())
+  user       User?    @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([occurredAt, operation])
+  @@index([userId, occurredAt])
+}
+
+model NotificationPolicy {
+  id        String   @id
+  dailyCap  Int
+  updatedAt DateTime @updatedAt
 }

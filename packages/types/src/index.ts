@@ -33,3 +33,4 @@ export * from './news';
 export * from './quiz';
 export * from './engagement';
 export * from './company';
+export * from './platform';

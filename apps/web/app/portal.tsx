@@ -32,7 +32,7 @@ export async function PortalView({ portal, error }: { portal: Portal; error?: st
         {standings?.position && <p>Vas en el puesto {standings.position} del ranking semanal con {standings.points} puntos.</p>}
       </>}
       {permitted && portal === 'empresa' && <p><Link href="/empresa/panel">Abrir panel de empresa</Link> <Link href="/empresa/invitaciones">Crear invitación</Link></p>}
-      {permitted && portal === 'admin' && <p><Link href="/admin/solicitudes">Solicitudes de empresa</Link> <Link href="/admin/fuentes">Fuentes de noticias</Link></p>}
+      {permitted && portal === 'admin' && <p><Link href="/admin/consola">Abrir consola</Link> <Link href="/admin/solicitudes">Solicitudes de empresa</Link> <Link href="/admin/fuentes">Fuentes de noticias</Link></p>}
       <form action={logout.bind(null, portal)}><button>{t.logout}</button></form>
     </> : <>
       {hasRefresh && <form action={refresh.bind(null, portal)}><button>{portalText.expired}</button></form>}

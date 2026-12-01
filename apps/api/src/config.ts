@@ -24,6 +24,8 @@ const schema = z.object({
   EXPO_PUSH_ENABLED: z.string().transform((value) => value === 'true').default(false),
   EXPO_PUSH_ACCESS_TOKEN: z.string().optional(),
   OPENAI_STT_TIMESTAMPS: z.string().transform((value) => value === 'true').default(false),
+  AI_UNIT_COSTS: z.string().optional(),
+  AI_COST_CURRENCY: z.string().regex(/^[A-Z]{3}$/).default('EUR'),
   NEWS_ALLOWED_HOSTS: z.string().default(''),
   NEWS_REFRESH_MINUTES: z.coerce.number().int().min(10).max(1440).default(60),
   TRANSCRIPT_RETENTION_DAYS: z.coerce.number().int().min(1).max(365).default(90),
