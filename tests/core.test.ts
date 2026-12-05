@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 
 import { PlaybackGuard } from '../src/lib/voice/playback-guard.ts';
 import { buildSystemInstruction, CORE_PERSONA, estimateTokens } from '../src/lib/agent/persona.ts';
-import { applyDailyCap, sessionXp, XP_RULES } from '../src/lib/gamification/xp.ts';
+import { sessionXp } from '../src/lib/gamification/xp.ts';
 import {
   balanceStatus,
   billableHeartbeatSeconds,
@@ -69,11 +69,14 @@ test('XP: short session earns no session bonus; partial minutes do not count', (
   assert.deepEqual(xp, { minutes: 2, answers: 0, session: 0, total: 2 });
 });
 
-test('XP: daily cap', () => {
-  assert.equal(applyDailyCap(90, 0), 90);
-  assert.equal(applyDailyCap(90, XP_RULES.dailyCap - 30), 30);
-  assert.equal(applyDailyCap(90, XP_RULES.dailyCap + 10), 0);
+test('XP: a session is valid from exactly 3 minutes; negative activity is rejected', () => {
+  assert.equal(sessionXp({ activeSeconds: 179, correctAnswers: 0 }).session, 0);
+  assert.equal(sessionXp({ activeSeconds: 180, correctAnswers: 0 }).session, 10);
   assert.throws(() => sessionXp({ activeSeconds: -1, correctAnswers: 0 }));
+});
+
+test('XP: no daily cap, a long day of practice keeps all its points', () => {
+  assert.equal(sessionXp({ activeSeconds: 4 * 3600, correctAnswers: 5 }).total, 480 + 50 + 10);
 });
 
 test('balance: 720 minutes, low-balance warning and exhaustion', () => {

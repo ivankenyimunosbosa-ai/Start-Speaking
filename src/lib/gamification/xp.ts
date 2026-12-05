@@ -8,11 +8,11 @@ export const XP_RULES = {
   perActiveMinute: 2,
   perCorrectAnswer: 10,
   perValidSession: 10,
-  /** A session counts as "valid" from this much active speaking time. Proposal. */
+  /** A session counts as "valid" from 3 minutes of active time (decision D7). */
   validSessionMinSeconds: 180,
-  /** Daily cap to discourage farming. Proposal, to be confirmed. */
-  dailyCap: 300,
 } as const;
+// No daily XP cap (decision D8). Abuse is bounded by the monthly minutes limit,
+// server-side heartbeats and the one-score-per-activity database constraint.
 
 export interface SessionOutcome {
   readonly activeSeconds: number;
@@ -35,10 +35,4 @@ export function sessionXp(outcome: SessionOutcome): XpBreakdown {
   const answers = outcome.correctAnswers * XP_RULES.perCorrectAnswer;
   const session = outcome.activeSeconds >= XP_RULES.validSessionMinSeconds ? XP_RULES.perValidSession : 0;
   return { minutes, answers, session, total: minutes + answers + session };
-}
-
-/** How much of `earned` can still be granted today. */
-export function applyDailyCap(earned: number, alreadyEarnedToday: number): number {
-  const room = Math.max(0, XP_RULES.dailyCap - alreadyEarnedToday);
-  return Math.min(Math.max(0, earned), room);
 }

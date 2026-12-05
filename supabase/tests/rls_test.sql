@@ -84,7 +84,7 @@ exception when insufficient_privilege then null; end $$;
 
 do $$ begin
   insert into public.xp_transactions (user_id, source, source_id, amount)
-  values ('11111111-1111-1111-1111-111111111111', 'minutes', 'x', 500);
+  values ('11111111-1111-1111-1111-111111111111', 'minutes', 'x', 1440);
   raise exception 'FAIL: browser can grant itself XP';
 exception when insufficient_privilege then null; end $$;
 

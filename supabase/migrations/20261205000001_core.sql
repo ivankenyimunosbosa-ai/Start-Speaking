@@ -157,7 +157,7 @@ create table public.xp_transactions (
   user_id     uuid not null references public.profiles (id) on delete cascade,
   source      public.xp_source not null,
   source_id   text not null,            -- session id, or quiz id + question position
-  amount      integer not null check (amount > 0 and amount <= 500),
+  amount      integer not null check (amount > 0 and amount <= 1500),  -- max: 720 min x 2 XP = 1440
   created_at  timestamptz not null default now(),
   unique (user_id, source, source_id)   -- the same activity can never score twice
 );
