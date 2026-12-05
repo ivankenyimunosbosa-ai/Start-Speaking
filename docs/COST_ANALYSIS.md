@@ -39,6 +39,9 @@ Supuestos: 1 € = 1,15 $ (por verificar). Precios del Gemini Flash de texto **a
    - Resumen y test generados **solo bajo demanda**, con un modelo de texto barato.
    - Cascada (plan B) si la voz nativa no cabe.
 
+## Actualización 2026-12-05
+- El prompt del mentor ya escrito (`src/lib/agent/persona.ts`) ocupa **unos 570 tokens** por sesión guiada, no los 2.500 supuestos en el modelo. El coste del prompt re-facturado baja, pero el factor dominante sigue siendo el historial de audio.
+
 ## Costes fijos (MVP, a validar)
 | Servicio | Plan MVP | Nota |
 |---|---|---|

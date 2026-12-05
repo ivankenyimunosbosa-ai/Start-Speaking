@@ -123,6 +123,8 @@ StartspeakingApp/
 ├── tools/cost_model.py          # modelo de costes
 ├── spikes/voice-benchmark/      # Día 1: pruebas mínimas por proveedor (desechables)
 ├── supabase/migrations/         # SQL versionado + políticas RLS
+├── supabase/tests/              # pruebas de RLS en Postgres local
+├── tests/                       # pruebas unitarias (node:test)
 ├── scripts/ingest.ts            # ingesta de biblioteca
 └── src/
     ├── app/                     # rutas Next.js (App Router) + api/
